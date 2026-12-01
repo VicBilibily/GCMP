@@ -76,7 +76,12 @@
             "mimo-v2.6-flash": { "ref": "xiaomi/mimo-v2.6-flash" },
             "gpt-6-luna": { "ref": "openai/gpt-6-luna" },
             "gemini-4-argon": { "ref": "google/gemini-4-argon" },
-            "step-5-preview": { "ref": "stepfun/step-5-preview" },
+            "step-5": { "ref": "stepfun/step-5" },
+            "hy4-flash": {
+                "ref": "tencent/hy4-flash",
+                "overrides": { "reasoningEffort": ["high", "none"], "thinkingFormat": "effort-none" },
+                "removeFields": ["thinking"]
+            },
             "kimi-k3.1-pro": { "ref": "moonshotai/kimi-k3.1-pro" },
             "longcat-2.5": {
                 "ref": "meituan/longcat-2.5",
@@ -156,6 +161,8 @@
             "xiaomi/mimo-v2.6-pro-ultraspeed": { "localId": "mimo-v2.6-pro-ultraspeed" },
             "z-ai/glm-5.3-flashx": { "ref": "zhipu/glm-5.3-flashx", "localId": "glm-5.3-flashx" },
             "stepfun/Step-5-Preview": { "ref": "stepfun/step-5-preview", "localId": "step-5-preview" },
+            "stepfun/Step-5": { "ref": "stepfun/step-5", "localId": "step-5" },
+            "thinkingmachines/inkling-2-mini": { "localId": "inkling-2-mini" },
             "deepseek/deepseek-v4.1-flash-fast": { "localId": "deepseek-v4.1-flash-fast" },
             "minimax/minimax-m3.1-flash": {
                 "localId": "minimax-m3.1-flash",
@@ -190,9 +197,7 @@
             "cline-pass/glm-5.2",
             "cline-pass/kimi-k2.6",
             "cline-pass/kimi-k2.7-code",
-            "cline-pass/deepseek-v4-flash",
-            "cline-pass/mimo-v2.5",
-            "cline-pass/mimo-v2.5-pro"
+            "cline-pass/deepseek-v4-flash"
         ],
         "defaults": {
             "sdkMode": "openai-sse"
@@ -203,7 +208,14 @@
             // ClinePass 是仓库内唯一使用 nested 推理请求格式的提供方（其余提供方均为 flat 缺省），
             // 故新增推理模型一律按该约定钉住 reasoningFormat
             "cline-pass/mimo-v2.6-flash": { "overrides": { "reasoningFormat": "nested" } },
-            "cline-pass/mimo-v2.6-pro": { "overrides": { "reasoningFormat": "nested" } }
+            "cline-pass/mimo-v2.6-pro": { "overrides": { "reasoningFormat": "nested" } },
+            "cline-pass/qwen3.8-max": {
+                "ref": "qwen/qwen3.8-max",
+                "overrides": {
+                    "reasoningFormat": "nested",
+                    "tokenPricing": [2, 6, 0.17, 2.5]
+                }
+            }
         }
     }
 }

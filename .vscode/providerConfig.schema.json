@@ -466,7 +466,7 @@
                         "使用对象格式: { thinking: { type: 'enabled' | 'disabled' } }",
                         "仅当 reasoningEffort 为 none 时传递 object 格式的禁用思考参数，其余情况忽略",
                         "当 reasoningEffort 为 none 时直接传递 { reasoning_effort: 'none' }，忽略思考参数",
-                        "仅传递 reasoning，不带 thinking 参数（effort-only）"
+                        "忽略 thinking 选项，原样传递启用档位，不自动开启 thinking；Anthropic 模式下 none/minimal 仍关闭思考（effort-only）"
                     ],
                     "default": "boolean",
                     "description": "思考模式参数的传递格式，用于兼容不同模型的API格式要求"
@@ -768,7 +768,9 @@
                                 "thinkingFormat": {
                                     "type": "string",
                                     "enum": ["effort-only"],
-                                    "enumDescriptions": ["忽略 thinking 配置，仅按 reasoningEffort 驱动推理参数"],
+                                    "enumDescriptions": [
+                                        "忽略 thinking 选项，原样传递启用档位，不自动开启 thinking；Anthropic 模式下 none/minimal 仍关闭思考"
+                                    ],
                                     "description": "思考模式参数的传递格式，用于兼容不同模型的API格式要求"
                                 }
                             }

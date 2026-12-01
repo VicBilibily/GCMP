@@ -5,7 +5,7 @@ import type { ModelChatResponseOptions, ModelConfig } from '../../types/sharedTy
 import { configProviders } from '../../providers/config';
 import { applyAnthropicThinkingConfiguration } from './anthropicThinkingConfig';
 
-type ThinkingParams = Pick<Anthropic.MessageCreateParamsStreaming, 'thinking' | 'output_config'>;
+type ThinkingParams = Parameters<typeof applyAnthropicThinkingConfiguration>[0];
 
 const adaptiveModel: Pick<ModelConfig, 'thinking'> = {
     thinking: ['enabled', 'adaptive']
@@ -81,23 +81,27 @@ function getInitialParamsFromModel(model: Pick<ModelConfig, 'extraBody'>): Think
 }
 
 function toExpectedAnthropicEffort(
-    reasoningEffort: NonNullable<ModelChatResponseOptions['reasoningEffort']>
-): Anthropic.Messages.OutputConfig['effort'] | undefined {
+    reasoningEffort: NonNullable<ModelChatResponseOptions['reasoningEffort']>,
+    model: Pick<ModelConfig, 'thinkingFormat'>
+): NonNullable<ThinkingParams['output_config']>['effort'] {
     switch (reasoningEffort) {
         case 'none':
         case 'minimal':
             return undefined;
         case 'xhigh':
-            return 'max';
+            return model.thinkingFormat === 'effort-only' ? 'xhigh' : 'max';
         default:
             return reasoningEffort;
     }
 }
 
 function getExpectedThinkingTypeForReasoning(
-    model: Pick<ModelConfig, 'thinking' | 'extraBody'>
-): 'enabled' | 'adaptive' {
-    const extraBodyThinking = (model.extraBody as { thinking?: { type?: string } } | undefined)?.thinking?.type;
+    model: Pick<ModelConfig, 'thinking' | 'extraBody' | 'thinkingFormat'>
+): string | undefined {
+    const extraBodyThinking = getExtraBodyThinking(model)?.type;
+    if (model.thinkingFormat === 'effort-only') {
+        return extraBodyThinking;
+    }
     if (extraBodyThinking === 'enabled' || extraBodyThinking === 'adaptive') {
         return extraBodyThinking;
     }
@@ -174,7 +178,7 @@ describe('applyAnthropicThinkingConfiguration', () => {
         assert.deepEqual(params.output_config, { format });
     });
 
-    it('effort-only 模式忽略 thinking 设置，仅按 reasoningEffort 驱动', () => {
+    it('effort-only 模式忽略 thinking 选项，不自动开启思考', () => {
         const params = applyConfig(
             {},
             { thinking: 'disabled', reasoningEffort: 'high' },
@@ -185,23 +189,25 @@ describe('applyAnthropicThinkingConfiguration', () => {
             }
         );
 
-        assert.deepEqual(params.thinking, { type: 'enabled' });
+        assert.equal(params.thinking, undefined);
         assert.deepEqual(params.output_config, { effort: 'high' });
     });
 
-    it('effort-only 模式 reasoningEffort=none 时关闭 thinking', () => {
-        const params = applyConfig(
-            {},
-            { reasoningEffort: 'none' },
-            {
-                thinking: ['enabled', 'disabled'],
-                reasoningEffort: ['high', 'none'],
-                thinkingFormat: 'effort-only'
-            }
-        );
+    it('effort-only 模式 reasoningEffort=none/minimal 时仍关闭 thinking', () => {
+        for (const reasoningEffort of ['none', 'minimal'] as const) {
+            const params = applyConfig(
+                {},
+                { reasoningEffort },
+                {
+                    thinking: ['enabled', 'disabled'],
+                    reasoningEffort: ['high', 'none', 'minimal'],
+                    thinkingFormat: 'effort-only'
+                }
+            );
 
-        assert.deepEqual(params.thinking, { type: 'disabled' });
-        assert.equal(params.output_config, undefined);
+            assert.deepEqual(params.thinking, { type: 'disabled' });
+            assert.equal(params.output_config, undefined);
+        }
     });
 
     it('非 effort-only 模式 thinking 设置优先于 reasoningEffort', () => {
@@ -333,11 +339,49 @@ describe('applyAnthropicThinkingConfiguration', () => {
         assert.equal(params.output_config, undefined);
     });
 
-    it('reasoningEffort=xhigh 会映射为 Anthropic 支持的 max', () => {
+    it('普通模式的 reasoningEffort=xhigh 仍映射为 max', () => {
         const params = applyConfig({}, { reasoningEffort: 'xhigh' }, adaptiveModel);
 
         assert.deepEqual(params.thinking, { type: 'adaptive' });
         assert.deepEqual(params.output_config, { effort: 'max' });
+    });
+
+    it('effort-only 原样透传 xhigh，保留显式 thinking 和结构化输出配置', () => {
+        const thinking = { type: 'enabled', budget_tokens: 4096, display: 'summarized' } as const;
+        const format: Anthropic.Messages.JSONOutputFormat = { type: 'json_schema', schema: { type: 'object' } };
+        const params = applyConfig(
+            { thinking, output_config: { format } },
+            { reasoningEffort: 'xhigh' },
+            { ...adaptiveModel, thinkingFormat: 'effort-only' }
+        );
+
+        assert.deepEqual(params.thinking, thinking);
+        assert.deepEqual(params.output_config, { effort: 'xhigh', format });
+    });
+
+    it('普通模式辅助请求清理已有 xhigh 并保留结构化输出配置', () => {
+        const format: Anthropic.Messages.JSONOutputFormat = { type: 'json_schema', schema: { type: 'object' } };
+        for (const allowDisable of [false, true]) {
+            const params = applyConfig(
+                { output_config: { effort: 'xhigh', format } },
+                undefined,
+                { reasoningEffort: allowDisable ? ['none', 'xhigh'] : ['low', 'xhigh', 'max'] },
+                { disableThinking: true }
+            );
+
+            assert.deepEqual(params.thinking, allowDisable ? { type: 'disabled' } : undefined);
+            assert.deepEqual(params.output_config, { format });
+        }
+    });
+
+    it('辅助请求清理空 effort，但不会因此添加 thinking.disabled', () => {
+        const format: Anthropic.Messages.JSONOutputFormat = { type: 'json_schema', schema: { type: 'object' } };
+        const params = applyConfig({ output_config: { effort: null, format } }, undefined, disableCapableModel, {
+            disableThinking: true
+        });
+
+        assert.equal(params.thinking, undefined);
+        assert.deepEqual(params.output_config, { format });
     });
 
     it('显式 disabled 会清理 effort，但保留 output_config 的其他字段', () => {
@@ -452,7 +496,7 @@ describe('applyAnthropicThinkingConfiguration', () => {
             for (const reasoningEffort of model.reasoningEffort ?? []) {
                 const label = `${model.id} reasoningEffort=${reasoningEffort}`;
                 const params = applyConfig(getInitialParamsFromModel(model), { reasoningEffort }, model);
-                const expectedEffort = toExpectedAnthropicEffort(reasoningEffort);
+                const expectedEffort = toExpectedAnthropicEffort(reasoningEffort, model);
 
                 if (!expectedEffort) {
                     assert.equal((params.thinking as { type?: string } | undefined)?.type, 'disabled', label);
@@ -512,13 +556,9 @@ describe('applyAnthropicThinkingConfiguration', () => {
                 : undefined;
 
             const initialParams = applyConfig(getInitialParamsFromModel(model), settings, model);
-            const hadThinking = Boolean(initialParams.thinking);
             const disabledParams = applyConfig(initialParams, undefined, model, { disableThinking: true });
 
-            if (
-                hadThinking ||
-                (disabledParams.output_config as { effort?: string } | undefined)?.effort !== undefined
-            ) {
+            if (initialParams.thinking || initialParams.output_config?.effort !== undefined) {
                 // 模型不支持关闭思考时（thinking 声明不含 disabled，或 reasoningEffort 不含 none/minimal）省略 thinking
                 const omitsThinking =
                     (model.thinking !== undefined &&

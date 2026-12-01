@@ -410,6 +410,10 @@
         "inkling-small": {
             "name": "Inkling-Small",
             "template": ["1m", "vision"]
+        },
+        "inkling-2-mini": {
+            "name": "Inkling-2-Mini",
+            "template": ["1m", "vision"]
         }
     },
     "xai": {
@@ -454,6 +458,11 @@
         }
     },
     "stepfun": {
+        "step-5": {
+            "name": "Step-5",
+            "template": ["1m", "vision"],
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"]
+        },
         "step-5-preview": {
             "name": "Step-5-Preview",
             "template": ["1m", "vision", "lmh"]

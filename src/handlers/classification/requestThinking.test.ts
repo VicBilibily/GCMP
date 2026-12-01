@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import type * as vscode from 'vscode';
+import { configProviders } from '../../providers/config';
 import type { GenericModelProvider } from '../../providers/genericModelProvider';
 import type { ModelChatResponseOptions, ModelConfig } from '../../types/sharedTypes';
 import type { RequestKind } from './requestClassifier';
@@ -108,7 +109,7 @@ interface ThinkingRequest {
 async function buildRequest(
     protocol: Protocol,
     requestKind: RequestKind,
-    settings?: ModelChatResponseOptions,
+    settings?: Omit<ModelChatResponseOptions, 'reasoningEffort'> & { readonly reasoningEffort?: unknown },
     overrides?: Partial<ModelConfig>,
     classification?: RequestClassificationMetadata
 ): Promise<ThinkingRequest> {
@@ -598,6 +599,126 @@ test('实际分类的弱单工具和 SDK 来源均保留思考，旧用途签名
         );
     }
 });
+
+for (const settings of [undefined, { reasoningEffort: 'high' }] as const) {
+    test(`OpenCode Go Hy4-Flash 提交消息${settings ? '显式 high' : '未传 UI 配置'}仍关闭思考`, async () => {
+        const config = configProviders.opencode.models.find(model => model.id === 'hy4-flash-go');
+        assert.ok(config);
+        const request = await buildRequest('openai', 'git-commit-message', settings, {
+            ...config,
+            // 真实模型未声明的开关不能继承测试夹具的默认 thinking。
+            thinking: config.thinking
+        });
+
+        assert.equal(request.reasoning_effort, 'none');
+        assert.equal(request.thinking, undefined);
+        assert.equal(request.enable_thinking, undefined);
+    });
+}
+
+test('OpenCode Go Hy4-Flash 主请求保留 high/none，且不注入思考开关', async () => {
+    const config = configProviders.opencode.models.find(model => model.id === 'hy4-flash-go');
+    assert.ok(config);
+    for (const reasoningEffort of ['high', 'none'] as const) {
+        const request = await buildRequest(
+            'openai',
+            'main-agent',
+            { reasoningEffort },
+            { ...config, thinking: config.thinking }
+        );
+
+        assert.equal(request.reasoning_effort, reasoningEffort);
+        assert.equal(request.thinking, undefined);
+        assert.equal(request.enable_thinking, undefined);
+    }
+});
+
+for (const modelId of ['step-5-billing', 'step-5-step-plan']) {
+    test(`StepFun ${modelId} 使用 Anthropic 请求保留五档推理强度`, async () => {
+        const config = configProviders.stepfun.models.find(model => model.id === modelId);
+        assert.ok(config);
+        for (const reasoningEffort of ['low', 'medium', 'high', 'xhigh', 'max'] as const) {
+            const request = await buildRequest(
+                'anthropic',
+                'main-agent',
+                { reasoningEffort },
+                { ...config, thinking: config.thinking, thinkingFormat: config.thinkingFormat }
+            );
+
+            assert.equal(request.model, 'step-5');
+            assert.equal(request.output_config?.effort, reasoningEffort);
+            assert.equal(request.thinking, undefined);
+            assert.equal(request.reasoning_effort, undefined);
+        }
+    });
+}
+
+test('Anthropic 推理强度仅由 thinkingFormat 决定，不依赖模型名称或别名', async () => {
+    const models = [
+        { id: 'custom-reasoning', model: undefined },
+        { id: 'custom-reasoning', model: '' },
+        { id: 'custom-alias', model: 'custom-reasoning' },
+        { id: 'step-5', model: 'custom-reasoning' },
+        { id: 'custom-alias', model: 'step-5' }
+    ];
+    const formats = [
+        { thinkingFormat: undefined, effort: 'max' },
+        { thinkingFormat: 'effort-only', effort: 'xhigh' }
+    ] as const;
+
+    for (const { id, model } of models) {
+        for (const { thinkingFormat, effort } of formats) {
+            const request = await buildRequest(
+                'anthropic',
+                'main-agent',
+                { reasoningEffort: 'xhigh' },
+                { id, model, thinking: undefined, thinkingFormat }
+            );
+
+            assert.equal(request.model, model || id);
+            assert.equal(request.output_config?.effort, effort, `${id} → ${model || id}: ${thinkingFormat}`);
+        }
+    }
+});
+
+test('Anthropic 忽略未知推理档位，保留已配置的合法 effort', async () => {
+    for (const thinkingFormat of [undefined, 'effort-only'] as const) {
+        for (const reasoningEffort of ['unsupported-level', 'constructor', 42]) {
+            const request = await buildRequest(
+                'anthropic',
+                'main-agent',
+                { reasoningEffort },
+                {
+                    thinking: undefined,
+                    thinkingFormat,
+                    extraBody: { output_config: { effort: 'high' } }
+                }
+            );
+
+            const label = `${thinkingFormat ?? '普通模式'}: ${reasoningEffort}`;
+            assert.equal(request.output_config?.effort, 'high', label);
+            assert.equal(request.thinking, undefined, label);
+        }
+    }
+});
+
+for (const thinkingFormat of [undefined, 'effort-only'] as const) {
+    test(`Anthropic ${thinkingFormat ?? '普通模式'} 辅助请求清除 xhigh，不受显式设置或 extraBody 影响`, async () => {
+        for (const requestKind of ['summarization', 'git-commit-message'] as const) {
+            for (const settings of [undefined, { reasoningEffort: 'xhigh' }] as const) {
+                const request = await buildRequest('anthropic', requestKind, settings, {
+                    thinking: undefined,
+                    thinkingFormat,
+                    reasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
+                    extraBody: { output_config: { effort: 'xhigh' } }
+                });
+
+                assert.equal(request.thinking, undefined);
+                assert.equal(request.output_config, undefined);
+            }
+        }
+    });
+}
 
 for (const { protocol } of protocols) {
     test(`${protocol} 摘要请求仍自动关闭思考`, async () => {

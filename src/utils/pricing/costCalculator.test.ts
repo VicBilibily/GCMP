@@ -1,5 +1,6 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
+import { configProviders } from '../../providers/config';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -398,6 +399,38 @@ test('calculateCost: defaults to current time when at omitted (no tiers)', () =>
     const pricing: ModelTokenPricing = { inputPrice: 0.14, outputPrice: 0.28 };
     const cost = calculateCost({ prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 }, pricing);
     assertClose(cost, expectedTotalCost((100 / 1_000_000) * 0.14, (50 / 1_000_000) * 0.28));
+});
+
+test('Step-5 StepPlan 峰谷边界只影响套餐通道，不影响 PayGo', () => {
+    const plan = configProviders.stepfun.models.find(model => model.id === 'step-5-step-plan');
+    const paygo = configProviders.stepfun.models.find(model => model.id === 'step-5-billing');
+    assert.ok(plan);
+    assert.ok(paygo);
+    const usage = { input_tokens: 1000, output_tokens: 1000, cache_read_input_tokens: 1000 };
+    const cases: [string, number][] = [
+        ['2026-12-01T08:59:00+08:00', 1],
+        ['2026-12-01T09:00:00+08:00', 2],
+        ['2026-12-01T11:59:00+08:00', 2],
+        ['2026-12-01T12:00:00+08:00', 1],
+        ['2026-12-01T13:59:00+08:00', 1],
+        ['2026-12-01T14:00:00+08:00', 2],
+        ['2026-12-01T17:59:00+08:00', 2],
+        ['2026-12-01T18:00:00+08:00', 1],
+        ['2026-12-05T10:00:00+08:00', 1]
+    ];
+
+    for (const [at, multiplier] of cases) {
+        for (const [model, factor] of [
+            [plan, multiplier],
+            [paygo, 1]
+        ] as const) {
+            const breakdown = calculateCostWithBreakdown(usage, model.tokenPricing, new Date(at));
+            assert.ok(breakdown);
+            const rmb = toCostBreakdownLog(breakdown).currencies?.RMB;
+            assert.ok(rmb);
+            assertClose(rmb.total, (27.7 / 1000) * factor, `${model.id} at ${at}`);
+        }
+    }
 });
 
 // ============= DeepSeek Flash 端到端：峰谷定价 + 分段时段 + 不限工作日 =============

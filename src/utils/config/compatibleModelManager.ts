@@ -130,7 +130,8 @@ export interface CompatibleModelConfig {
      * - object: 使用对象格式 { thinking: { type: 'enabled' | 'disabled' } }
      * - object-none: 仅当 reasoningEffort 为 none 时传递 object 格式，否则忽略思考参数
      * - effort-none: 当 reasoningEffort 为 none 时直接传递 { reasoning_effort: 'none' }，忽略思考参数
-     * - effort-only: 忽略 thinking 配置，reasoningEffort 原样透传，不做值映射（对所有 sdkMode 生效）
+     * - effort-only: 忽略 UI 的 thinking 选项，不映射推理档位。
+     *   Anthropic 将启用档位写入 output_config.effort，不自动开启 thinking；none/minimal 仍关闭思考。
      * 默认值为 'boolean'，仅对 openai/openai-sse 模式生效
      */
     thinkingFormat?: 'boolean' | 'boolean-none' | 'object' | 'object-none' | 'effort-none' | 'effort-only';

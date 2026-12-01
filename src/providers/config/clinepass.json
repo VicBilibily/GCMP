@@ -178,8 +178,11 @@
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
+            "reasoningEffort": ["xhigh", "medium", "low", "none"],
+            "reasoningFormat": "nested",
+            "reasoningDefault": "xhigh",
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [2, 6, 0.25, 2.5]
+            "tokenPricing": [2, 6, 0.17, 2.5]
         },
         {
             "id": "cline-pass/qwen3.7-max",

@@ -703,17 +703,17 @@
             "tokenPricing": [0.3, 1.2, 0.006]
         },
         {
-            "id": "step-5-preview",
-            "name": "Step-5-Preview (CmdC)",
-            "model": "stepfun/Step-5-Preview",
-            "tooltip": "CommandCode GOAT Plan — Step-5-Preview。",
+            "id": "step-5",
+            "name": "Step-5 (CmdC)",
+            "model": "stepfun/Step-5",
+            "tooltip": "CommandCode GOAT Plan — Step-5。",
             "sdkMode": "openai-sse",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["low", "medium", "high"],
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [1, 2.7, 0.05]
+            "tokenPricing": [1, 2.7, 0.1]
         },
         {
             "id": "mistral-large-4",
@@ -786,6 +786,18 @@
             "capabilities": { "toolCalling": true, "imageInput": true },
             "reasoningEffort": ["xhigh", "high", "low"],
             "tokenPricing": [1.5, 4.5, 0.075, 1.875]
+        },
+        {
+            "id": "inkling-2-mini",
+            "name": "Inkling-2-Mini (CmdC)",
+            "model": "thinkingmachines/inkling-2-mini",
+            "tooltip": "CommandCode GOAT Plan — Inkling-2-Mini。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.07, 0.3, 0.01]
         }
     ]
 }

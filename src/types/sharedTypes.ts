@@ -23,6 +23,7 @@ export interface ModelChatResponseOptions {
      * - high: 深度分析，处理复杂问题
      * - xhigh: 最大推理深度，速度较慢
      * - max: 绝对最高能力，对 token 消耗没有限制
+     * Anthropic 请求将未识别的推理档位按未设置处理。
      */
     readonly reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
     /**
@@ -108,7 +109,8 @@ export interface ModelConfig {
      * - object: 使用对象格式 { thinking: { type: 'enabled' | 'disabled' } }
      * - object-none: 仅当 reasoningEffort 为 none 时传递 object 格式，否则忽略思考参数
      * - effort-none: 当 reasoningEffort 为 none 时直接传递 { reasoning_effort: 'none' }，忽略思考参数
-     * - effort-only: 忽略 thinking 配置，reasoningEffort 原样透传，不做值映射（对所有 sdkMode 生效）
+     * - effort-only: 忽略 UI 的 thinking 选项，不映射推理档位。
+     *   Anthropic 将启用档位写入 output_config.effort，不自动开启 thinking；none/minimal 仍关闭思考。
      * 默认值为 'boolean'
      */
     thinkingFormat?: 'boolean' | 'boolean-none' | 'object' | 'object-none' | 'effort-none' | 'effort-only';

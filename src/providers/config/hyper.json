@@ -87,19 +87,6 @@
             "tokenPricing": [0.178, 0.68, 0.089]
         },
         {
-            "id": "inkling",
-            "name": "Inkling (Hyper)",
-            "tooltip": "Charm Hyper — Inkling。",
-            "sdkMode": "openai-sse",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "reasoningEffort": ["low", "medium", "high"],
-            "thinkingFormat": "effort-none",
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [1.0888, 4.40964, 0.185096]
-        },
-        {
             "id": "kimi-k3.1-pro",
             "name": "Kimi-K3.1-Pro (Hyper)",
             "tooltip": "Charm Hyper — Kimi-K3.1-Pro。",
@@ -195,8 +182,8 @@
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["none", "minimal", "low", "medium", "high"],
-            "reasoningDefault": "medium",
+            "reasoningEffort": ["none", "low", "high", "xhigh"],
+            "reasoningDefault": "high",
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [1.5, 4.5, 0.075]
         },
