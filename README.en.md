@@ -157,8 +157,8 @@ GCMP is implementing Copilot Harness compatibility. Until that work is complete,
 ### [**StepFun**](https://platform.stepfun.com/)
 
 - **Model list**: See [config/stepfun.json](src/providers/config/stepfun.json) ([Step Plan](https://platform.stepfun.com/step-plan) / PayGo).
-- **Search**: Integrated `#stepfunWebSearch` MCP web search tool with category filtering.
-    - Step Plan subscriptions use MCP; non-subscription users use standard pay-per-request billing.
+- **Usage and balance**: View remaining quota, reset times, and account balance in the status bar, API key manager, and request history.
+- **Web search**: `#stepfunWebSearch` supports category filters and works with a Step Plan subscription or pay-per-request billing.
 
 ### [**Ant Ling**](https://www.ant-ling.com/)
 

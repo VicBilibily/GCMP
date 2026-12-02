@@ -307,6 +307,58 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                     :   {})
                 }
             };
+        case 'stepfun': {
+            const { plan, account } = status.data;
+            return {
+                ...metadata,
+                provider: status.provider,
+                data: {
+                    ...(plan ?
+                        {
+                            plan: {
+                                ...(plan.planName !== undefined ? { planName: statusText(plan.planName) } : {}),
+                                ...(plan.planState !== undefined ? { planState: statusText(plan.planState) } : {}),
+                                ...(plan.planFamily !== undefined ? { planFamily: statusText(plan.planFamily) } : {}),
+                                allowed: plan.allowed === true,
+                                ...(plan.reason !== undefined ? { reason: statusText(plan.reason) } : {}),
+                                creditBuckets: plan.creditBuckets.map(bucket => ({
+                                    type: statusText(bucket.type),
+                                    total: finiteAmount(bucket.total),
+                                    remaining: finiteAmount(bucket.remaining),
+                                    usedPercent: finiteAmount(bucket.usedPercent),
+                                    ...(bucket.resetsAtMs !== undefined ?
+                                        { resetsAtMs: finiteAmount(bucket.resetsAtMs) }
+                                    :   {}),
+                                    ...(bucket.expiresAtMs !== undefined ?
+                                        { expiresAtMs: finiteAmount(bucket.expiresAtMs) }
+                                    :   {})
+                                })),
+                                ...(plan.expiresAtMs !== undefined ?
+                                    { expiresAtMs: finiteAmount(plan.expiresAtMs) }
+                                :   {}),
+                                ...(plan.observedAtMs !== undefined ?
+                                    { observedAtMs: finiteAmount(plan.observedAtMs) }
+                                :   {})
+                            }
+                        }
+                    :   {}),
+                    ...(account ?
+                        {
+                            account: {
+                                ...(account.type !== undefined ? { type: statusText(account.type) } : {}),
+                                balance: finiteAmount(account.balance),
+                                ...(account.totalCashBalance !== undefined ?
+                                    { totalCashBalance: finiteAmount(account.totalCashBalance) }
+                                :   {}),
+                                ...(account.totalVoucherBalance !== undefined ?
+                                    { totalVoucherBalance: finiteAmount(account.totalVoucherBalance) }
+                                :   {})
+                            }
+                        }
+                    :   {})
+                }
+            };
+        }
         case 'compatible':
             if (status.data.queryScope !== undefined && status.data.queryScope !== 'provider') {
                 throw new Error('Invalid query scope');

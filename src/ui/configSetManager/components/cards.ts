@@ -5,7 +5,7 @@
 
 import type { SlotState, ConfigSetRow, ProviderOption } from '../types';
 import { getBalanceWeight, isValidBalanceWeight } from '../../../utils/config/balanceWeight';
-import { el, t, state, getConfigMetricType, postToVSCode, showMessage, clearMessage } from './state';
+import { el, t, state, postToVSCode, showMessage, clearMessage } from './state';
 import { renderConfigUsage } from './usage';
 
 // ============= Slot 配置卡片列表 =============
@@ -22,7 +22,6 @@ export function renderSlotCards(slotState: SlotState): HTMLElement {
                     slot: slotState.slot,
                     id: row.id,
                     supported: true,
-                    metricType: slotState.usageMetricType ?? getConfigMetricType(slotState.slot),
                     queued: true,
                     loading: false
                 }
@@ -105,7 +104,7 @@ export function renderSlotCards(slotState: SlotState): HTMLElement {
             footer.appendChild(deactivateBtn);
         } else {
             const applyBtn = el('button', 'csm-btn csm-btn-sm csm-btn-primary', t('Activate', '激活'));
-            applyBtn.disabled = state.busy;
+            applyBtn.disabled = state.busy || slotState.activationStatus === 'checking';
             applyBtn.addEventListener('click', () => {
                 clearMessage();
                 state.busy = true;
@@ -126,7 +125,7 @@ export function renderSlotCards(slotState: SlotState): HTMLElement {
         });
         footer.appendChild(editBtn);
         const removeBtn = el('button', 'csm-btn csm-btn-sm csm-btn-danger', t('Delete', '删除'));
-        removeBtn.disabled = state.busy;
+        removeBtn.disabled = state.busy || slotState.activationStatus === 'checking';
         removeBtn.addEventListener('click', () => {
             clearMessage();
             renderDeleteDialog(slotState, row);

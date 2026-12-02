@@ -46,12 +46,14 @@ export abstract class QuotaProviderBase<TRaw> {
         }
 
         let response: Response;
+        let responseText: string;
         try {
             response = await ConfigManager.fetchWithProxy(
                 url,
                 { ...init, signal: controller.signal },
                 { providerKey: this.providerKey }
             );
+            responseText = await response.text();
         } catch (error) {
             if (controller.signal.aborted && !externalSignal?.aborted) {
                 throw new Error(t('Quota query timed out', '配额查询超时'));
@@ -60,8 +62,6 @@ export abstract class QuotaProviderBase<TRaw> {
         } finally {
             clearTimeout(timeoutId);
         }
-
-        const responseText = await response.text();
 
         let payload: unknown;
         try {

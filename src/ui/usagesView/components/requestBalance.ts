@@ -3,6 +3,12 @@ import type { BalanceQueryItem } from '../../../quota/compatible/balanceQuery';
 import type { QuotaTable } from '../../../quota/types';
 import { buildOpenCodeUsageSummary } from '../../../quota/parsers/opencodeUsage';
 import { isKimiMonthlyCapEnabled } from '../../../quota/parsers/kimiUsageParser';
+import {
+    buildStepFunBalanceTable,
+    buildStepFunDetails,
+    buildStepFunLimitsTable,
+    buildStepFunSummary
+} from '../../../quota/parsers/stepfunDisplay';
 import { createElement } from '../../utils';
 import { t as translateCurrent } from '../utils';
 
@@ -41,7 +47,11 @@ function amount(value: number | undefined, currency: string, translate: Translat
     return `${Number.isInteger(value) ? value : value.toFixed(2)} ${currency}`;
 }
 
-function dateText(timestamp: number, separator?: string): string {
+function dateText(
+    timestamp: number,
+    separator?: string,
+    display?: { timeZone?: string; includeYear?: boolean }
+): string {
     if (!Number.isFinite(timestamp) || !Number.isFinite(new Date(timestamp).getTime())) {
         return '-';
     }
@@ -53,7 +63,8 @@ function dateText(timestamp: number, separator?: string): string {
             hour: '2-digit',
             minute: '2-digit',
             second: '2-digit',
-            hourCycle: 'h23'
+            hourCycle: 'h23',
+            timeZone: display?.timeZone
         };
         const locale = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || undefined;
         const formatter = new Intl.DateTimeFormat(locale, options);
@@ -62,7 +73,8 @@ function dateText(timestamp: number, separator?: string): string {
         }
         const parts = formatter.formatToParts(timestamp);
         const part = (name: Intl.DateTimeFormatPartTypes) => parts.find(value => value.type === name)?.value ?? '';
-        return `${part('month')}${separator}${part('day')} ${part('hour')}:${part('minute')}`;
+        const year = display?.includeYear ? `${part('year')}${separator}` : '';
+        return `${year}${part('month')}${separator}${part('day')} ${part('hour')}:${part('minute')}`;
     } catch {
         return new Date(timestamp).toISOString();
     }
@@ -539,6 +551,34 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
             }
             break;
         }
+        case 'stepfun': {
+            const { plan, account } = snapshot.data;
+            const timeZone = document.documentElement.dataset?.hostTimeZone;
+            section.text = buildStepFunSummary(snapshot.data);
+            if (plan && plan.creditBuckets.length > 0) {
+                section.tables.push({
+                    ...buildStepFunLimitsTable(plan, translate, date => dateText(date.getTime(), '-', { timeZone })),
+                    align: ['center', 'right', 'right', 'center'],
+                    boldColumns: [0]
+                });
+            }
+            const balanceTable = account ? buildStepFunBalanceTable(account, translate) : undefined;
+            if (balanceTable) {
+                section.tables.push(balanceTable);
+            }
+            const details = buildStepFunDetails({ plan, account }, translate, {
+                includePlanName: true,
+                formatExpiry: timestamp => dateText(timestamp, '/', { timeZone, includeYear: true })
+            });
+            if (details.length) {
+                section.details = details;
+            }
+            // 无任何可展示内容（无额度桶、无余额明细、无补充说明）时不生成空区块
+            if (section.tables.length === 0 && section.text === '-' && !section.details?.length) {
+                return undefined;
+            }
+            break;
+        }
         case 'compatible': {
             const { providerId, providerName, balanceInfo } = snapshot.data;
             const items: BalanceQueryItem[] = balanceInfo.items?.length ? balanceInfo.items : [balanceInfo];
@@ -657,6 +697,9 @@ function appendTable(parent: HTMLElement, data: QuotaTable, rowUpdates?: string[
     }
     table.append(head, body);
     parent.appendChild(table);
+    for (const detail of data.details ?? []) {
+        parent.appendChild(createElement('div', 'request-balance-table-detail', { textContent: detail }));
+    }
 }
 
 export function createRequestBalance(balance: RequestBalanceLog | null | undefined): HTMLElement | undefined {
@@ -682,9 +725,9 @@ export function createRequestBalance(balance: RequestBalanceLog | null | undefin
     for (const section of sections) {
         const group = createElement(
             'section',
-            section.balanceItems ?
-                'request-balance-section request-balance-section-compatible'
-            :   'request-balance-section'
+            section.balanceItems ? 'request-balance-section request-balance-section-compatible'
+            : section.id === 'stepfun' ? 'request-balance-section request-balance-section-stepfun'
+            : 'request-balance-section'
         );
         for (const table of section.tables) {
             appendTable(group, table, section.rowUpdates);

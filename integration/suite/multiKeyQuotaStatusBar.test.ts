@@ -27,6 +27,7 @@ import {
     minimaxStatusAdapter,
     kimiStatusAdapter,
     opencodeStatusAdapter,
+    stepfunStatusAdapter,
     zhipuStatusAdapter
 } from '../../src/quota/statusAdapters';
 import * as quotaStatusBarRegistry from '../../src/status/quotaStatusBarRegistry';
@@ -39,6 +40,7 @@ const {
     createMiniMaxStatusBar,
     createKimiStatusBar,
     createOpenCodeStatusBar,
+    createStepFunStatusBar,
     createZhipuStatusBar
 } = quotaStatusBarRegistry;
 
@@ -375,6 +377,32 @@ suite('multi-key quota status bar', () => {
     statusReplay('zhipu-quota-only', 'zhipu', zhipuStatusAdapter, createZhipuStatusBar, () => ({
         limits: [{ type: 'TOKENS_LIMIT' as const, unit: 3, percentage: 20, nextResetTime: now + 60_000 }],
         nextResetTime: now + 60_000
+    }));
+
+    statusReplay('stepfun-plan-and-balance', 'stepfun', stepfunStatusAdapter, createStepFunStatusBar, () => ({
+        plan: {
+            planName: 'Token-Plus',
+            planState: 'known',
+            planFamily: 'token',
+            allowed: true,
+            creditBuckets: [
+                {
+                    type: 'subscription',
+                    total: 1600000000,
+                    remaining: 983000000,
+                    usedPercent: 38.5625,
+                    expiresAtMs: now + 300_000
+                }
+            ],
+            expiresAtMs: now + 300_000,
+            observedAtMs: now
+        },
+        account: { type: 'prepaid', balance: 12.5, totalCashBalance: 100, totalVoucherBalance: 6 },
+        lastUpdated: new Date(now).toISOString()
+    }));
+    statusReplay('stepfun-balance-only', 'stepfun', stepfunStatusAdapter, createStepFunStatusBar, () => ({
+        account: { type: 'postpaid', balance: -3, totalCashBalance: 20, totalVoucherBalance: 0 },
+        lastUpdated: new Date(now).toISOString()
     }));
 
     statusReplay('minimax', 'minimax-token', minimaxStatusAdapter, createMiniMaxStatusBar, () => ({

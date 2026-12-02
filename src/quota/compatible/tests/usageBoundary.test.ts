@@ -113,8 +113,6 @@ before(async () => {
             return {
                 isQuotaSupportedSlot: (slot: string) =>
                     slot === 'moonshot' || manager.hasHandler(slot) || manager.hasCustomUsageEntries(slot),
-                getQuotaMetricType: () => 'balance',
-                getQuotaMetricLabel: () => '余额',
                 resolveQuotaSite: (_slot: string, site: string | undefined) => site,
                 formatQuotaLastUpdated: (date: Date) => date.toISOString(),
                 queryProviderQuota: async (

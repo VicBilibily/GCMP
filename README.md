@@ -157,8 +157,8 @@ GCMP 正在进行 Copilot Harness 模式兼容实现；兼容完成前，如需�
 ### [**阶跃星辰**](https://platform.stepfun.com/?invite_code=VMQHFFSU) - StepFun
 
 - **模型列表**：详见 [config/stepfun.json](src/providers/config/stepfun.json)（[Step Plan](https://platform.stepfun.com/step-plan) / 按量计费）。
-- **搜索功能**：集成 `#stepfunWebSearch` MCP 联网搜索工具，支持 category 参数过滤。
-    - Step Plan 套餐可使用 MCP 调用，非订阅套餐使用标准按次计费接口。
+- **用量与余额**：可在状态栏、API Key 管理面板和用量记录中查看套餐剩余额度、重置时间和账户余额。
+- **联网搜索**：`#stepfunWebSearch` 支持按类别搜索，可使用 Step Plan 套餐或按次付费。
 
 ### [**蚂蚁百灵**](https://www.ant-ling.com/) - Ant Ling
 

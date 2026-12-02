@@ -119,13 +119,6 @@ export function getConfigUsageKey(slot: string, id: string): string {
     return `${slot}:${id}`;
 }
 
-export function getConfigMetricType(slot: string, metricType?: 'usage' | 'balance'): 'usage' | 'balance' {
-    if (metricType) {
-        return metricType;
-    }
-    return slot === 'moonshot' || slot === 'deepseek' ? 'balance' : 'usage';
-}
-
 export function ensureSelection(): void {
     // 常规提供商：在 states 中存在即可保留
     if (

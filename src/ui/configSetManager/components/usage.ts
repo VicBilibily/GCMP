@@ -3,6 +3,7 @@
  *  renderUsageTables / renderConfigUsage / renderCliUsage / 合并状态工具
  *--------------------------------------------------------------------------------------------*/
 
+import type { QuotaMetricDisplayType } from '../../../quota/types';
 import type {
     ConfigUsageTable,
     ConfigUsageState,
@@ -11,16 +12,28 @@ import type {
     CliProviderOption,
     CliUsageState
 } from '../types';
-import { el, t, state, getConfigMetricType, postToVSCode, clearMessage } from './state';
+import { el, t, state, postToVSCode, clearMessage } from './state';
 
 // ============= 表格单元格样式 =============
 
-export function getUsageTableCellClass(columns: string[], columnIndex: number): string {
-    const column = columns[columnIndex];
-    if (column === t('Reset Time', '重置时间')) {
-        return 'csm-slot-usage-table-cell-center';
+export function getUsageTableCellClass(table: ConfigUsageTable, columnIndex: number): string {
+    const isResetTime = table.columns[columnIndex] === t('Reset Time', '重置时间');
+    const alignment =
+        table.align?.[columnIndex] ??
+        (isResetTime ? 'center'
+        : columnIndex === 0 ? 'left'
+        : 'right');
+    const isBold = table.boldColumns?.includes(columnIndex) ?? (!isResetTime && columnIndex === 0);
+    const classes: string[] = [];
+    if (isBold) {
+        classes.push('csm-slot-usage-table-cell-label');
     }
-    return columnIndex === 0 ? 'csm-slot-usage-table-cell-label' : 'csm-slot-usage-table-cell-value';
+    if (alignment === 'center') {
+        classes.push('csm-slot-usage-table-cell-center');
+    } else if (alignment === 'right') {
+        classes.push('csm-slot-usage-table-cell-value');
+    }
+    return classes.join(' ');
 }
 
 // ============= 表格渲染 =============
@@ -38,7 +51,7 @@ export function renderUsageTables(tables: ConfigUsageTable[]): HTMLElement {
         const headRow = document.createElement('tr');
         tableState.columns.forEach((column, columnIndex) => {
             const th = document.createElement('th');
-            th.className = getUsageTableCellClass(tableState.columns, columnIndex);
+            th.className = getUsageTableCellClass(tableState, columnIndex);
             th.textContent = column;
             headRow.appendChild(th);
         });
@@ -50,7 +63,7 @@ export function renderUsageTables(tables: ConfigUsageTable[]): HTMLElement {
             const tr = document.createElement('tr');
             rowValues.forEach((value, columnIndex) => {
                 const td = document.createElement('td');
-                td.className = getUsageTableCellClass(tableState.columns, columnIndex);
+                td.className = getUsageTableCellClass(tableState, columnIndex);
                 td.textContent = value;
                 tr.appendChild(td);
             });
@@ -58,6 +71,13 @@ export function renderUsageTables(tables: ConfigUsageTable[]): HTMLElement {
         }
         table.appendChild(tbody);
         section.appendChild(table);
+        if (tableState.details?.length) {
+            const details = el('div', 'csm-slot-usage-table-details');
+            for (const detail of tableState.details) {
+                details.appendChild(el('div', 'csm-slot-usage-table-detail', detail));
+            }
+            section.appendChild(details);
+        }
         tablesWrap.appendChild(section);
     }
     return tablesWrap;
@@ -65,12 +85,9 @@ export function renderUsageTables(tables: ConfigUsageTable[]): HTMLElement {
 
 // ============= 用量状态合并工具 =============
 
-export function shouldPreserveUsageDisplay(previous: ConfigUsageState | undefined, next: ConfigUsageState): boolean {
-    if (!previous || (!next.loading && !next.queued)) {
-        return false;
-    }
-
+function shouldPreserveUsageDisplay(next: ConfigUsageState): boolean {
     return (
+        (next.loading || next.queued === true) &&
         next.summary === undefined &&
         next.tables === undefined &&
         next.usageEntries === undefined &&
@@ -84,20 +101,24 @@ export function mergeConfigUsageState(
     previous: ConfigUsageState | undefined,
     next: ConfigUsageState
 ): ConfigUsageState {
-    if (!shouldPreserveUsageDisplay(previous, next)) {
+    if (!previous) {
         return next;
     }
 
-    const previousState = previous!;
+    const metricType = next.metricType ?? previous.metricType;
+    if (!shouldPreserveUsageDisplay(next)) {
+        return { ...next, metricType };
+    }
 
     return {
         ...next,
-        summary: previousState.summary,
-        tables: previousState.tables,
-        usageEntries: previousState.usageEntries,
-        details: previousState.details,
-        error: previousState.error,
-        lastUpdated: previousState.lastUpdated
+        metricType,
+        summary: previous.summary,
+        tables: previous.tables,
+        usageEntries: previous.usageEntries,
+        details: previous.details,
+        error: previous.error,
+        lastUpdated: previous.lastUpdated
     };
 }
 
@@ -132,19 +153,45 @@ export function mergeCliUsageState(previous: CliUsageState | undefined, next: Cl
 
 // ============= Slot 用量卡片 =============
 
+function getConfigUsageSummary(usage: ConfigUsageState, metricType: QuotaMetricDisplayType): string {
+    if (usage.summary !== undefined) {
+        return usage.summary;
+    }
+    if (usage.loading) {
+        return (
+            metricType === 'balance' ? t('Loading balance data...', '正在加载余额数据...')
+            : metricType === 'both' ? t('Loading usage and balance data...', '正在加载用量与余额数据...')
+            : t('Loading remaining data...', '正在加载剩余额度数据...')
+        );
+    }
+    if (usage.queued) {
+        return t('Waiting to refresh in order...', '正在等待依次刷新...');
+    }
+    if (usage.error !== undefined) {
+        const metric =
+            metricType === 'balance' ? t('balance', '余额')
+            : metricType === 'both' ? t('usage/balance', '用量/余额')
+            : t('remaining quota', '剩余额度');
+        return t('Unable to load {0} data', '暂时无法加载{0}数据', metric);
+    }
+    return (
+        metricType === 'balance' ? t('No balance data available', '暂无余额数据')
+        : metricType === 'both' ? t('No usage or balance data available', '暂无用量或余额数据')
+        : t('No remaining data available', '暂无剩余额度数据')
+    );
+}
+
 export function renderConfigUsage(slotState: SlotState, row: ConfigSetRow, usageState: ConfigUsageState): HTMLElement {
-    const metricType = getConfigMetricType(slotState.slot, usageState.metricType);
-    const metricLabel = metricType === 'balance' ? t('Balance', '账号余额') : t('Remaining', '剩余');
-    const summary =
-        usageState.summary ??
-        (usageState.loading ?
-            metricType === 'balance' ?
-                t('Loading balance data...', '正在加载余额数据...')
-            :   t('Loading remaining data...', '正在加载剩余额度数据...')
-        : usageState.queued ? t('Waiting to refresh in order...', '正在等待依次刷新...')
-        : metricType === 'balance' ? t('No balance data available', '暂无余额数据')
-        : t('No remaining data available', '暂无剩余额度数据'));
-    const panel = el('div', 'csm-slot-usage csm-config-card-usage');
+    const metricType = usageState.metricType ?? slotState.usageMetricType ?? 'usage';
+    const metricLabel =
+        metricType === 'balance' ? t('Balance', '账号余额')
+        : metricType === 'both' ? t('Usage / Balance', '用量 / 余额')
+        : t('Remaining', '剩余');
+    const summary = getConfigUsageSummary(usageState, metricType);
+    const panel = el(
+        'div',
+        `csm-slot-usage csm-config-card-usage${slotState.slot === 'stepfun' ? ' csm-stepfun-usage' : ''}`
+    );
     const head = el('div', 'csm-slot-usage-head');
     const titleWrap = el('div', 'csm-slot-usage-titlewrap');
     titleWrap.appendChild(el('div', 'csm-slot-usage-title', metricLabel));
@@ -194,6 +241,14 @@ export function renderConfigUsage(slotState: SlotState, row: ConfigSetRow, usage
             }
         }
         panel.appendChild(entriesWrap);
+    }
+
+    if (usageState.details?.length) {
+        const details = el('div', 'csm-slot-usage-details');
+        for (const detail of usageState.details) {
+            details.appendChild(el('div', 'csm-slot-usage-detail', detail));
+        }
+        panel.appendChild(details);
     }
 
     if (usageState.error) {

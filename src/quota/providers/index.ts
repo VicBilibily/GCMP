@@ -12,4 +12,5 @@ export * from './kimi';
 export * from './clinepass';
 export * from './opencode';
 export * from './commandcode';
+export * from './stepfun';
 export * from './compatible';

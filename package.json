@@ -1272,6 +1272,13 @@
                     "fontCharacter": "\\e6e0"
                 }
             },
+            "gcmp-stepfun": {
+                "description": "StepFun",
+                "default": {
+                    "fontPath": "./fonts/stepfun.ttf",
+                    "fontCharacter": "\\e62a"
+                }
+            },
             "gcmp-openai": {
                 "description": "OpenAI/Codex",
                 "default": {

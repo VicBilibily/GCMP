@@ -5,7 +5,7 @@
 
 import { BalanceQueryManager } from './compatible/balanceQueryManager';
 import { getSiteOwnerProvider, readCurrentSite } from '../utils/config/configSetCommands';
-import { t } from '../utils/runtime/l10n';
+import type { QuotaMetricDisplayType, QuotaQueryResult } from './types';
 
 // 纯格式化工具（状态栏与面板共用）
 export * from './format';
@@ -19,7 +19,8 @@ const SUPPORTED_QUOTA_SLOTS = new Set([
     'deepseek',
     'clinepass',
     'opencode',
-    'commandcode'
+    'commandcode',
+    'stepfun'
 ]);
 
 // ============= 槽位能力判定 =============
@@ -32,7 +33,7 @@ export function isQuotaSupportedSlot(slot: string): boolean {
     );
 }
 
-export function getQuotaMetricType(slot: string): 'usage' | 'balance' {
+export function getQuotaMetricType(slot: string): QuotaQueryResult['metricType'] {
     if (
         slot === 'moonshot' ||
         slot === 'deepseek' ||
@@ -44,8 +45,9 @@ export function getQuotaMetricType(slot: string): 'usage' | 'balance' {
     return 'usage';
 }
 
-export function getQuotaMetricLabel(slot: string): string {
-    return getQuotaMetricType(slot) === 'balance' ? t('balance', '余额') : t('remaining quota', '剩余额度');
+/** 面板初始展示类型：双指标槽位在查询前标记为 both，成功后再由结果收敛 */
+export function getQuotaMetricDisplayType(slot: string): QuotaMetricDisplayType {
+    return slot === 'stepfun' ? 'both' : getQuotaMetricType(slot);
 }
 
 export function resolveQuotaSite(slot: string, site: string | undefined): string | undefined {

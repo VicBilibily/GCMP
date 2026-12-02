@@ -624,7 +624,7 @@ test('request records render output duration and average speed in static and tot
     const documentListeners = new Map<string, EventListener>();
     const windowListeners = new Map<string, EventListener>();
     const documentStub = {
-        documentElement: { lang: 'zh-CN' },
+        documentElement: { lang: 'zh-CN', dataset: {} as DOMStringMap },
         body: new TestElement('body'),
         createElement: (tag: string) => new TestElement(tag),
         addEventListener: (event: string, listener: EventListener) => documentListeners.set(event, listener),
@@ -811,6 +811,60 @@ test('request records render output duration and average speed in static and tot
         const pad = (value: number) => String(value).padStart(2, '0');
         return `${pad(date.getMonth() + 1)}${separator}${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
+    await context.test(
+        'StepFun history uses the host timezone across date boundaries and daylight saving time',
+        subtest => {
+            const dataset = documentStub.documentElement.dataset;
+            subtest.after(() => {
+                delete dataset.hostTimeZone;
+            });
+            const winter = Date.parse('2027-01-01T03:51:00Z');
+            const summer = Date.parse('2027-07-01T03:51:00Z');
+            const plan = {
+                allowed: true,
+                expiresAtMs: winter,
+                creditBuckets: [
+                    { type: 'subscription', total: 100, remaining: 50, usedPercent: 50 },
+                    { type: 'addon', total: 100, remaining: 80, usedPercent: 20, resetsAtMs: summer }
+                ]
+            };
+            const tooltipFor = (creditBuckets: typeof plan.creditBuckets) =>
+                render({
+                    balance: {
+                        queriedAt: winter,
+                        entries: [],
+                        statusSnapshots: [
+                            {
+                                version: 1,
+                                provider: 'stepfun',
+                                queriedAt: winter,
+                                data: { plan: { ...plan, creditBuckets } }
+                            }
+                        ]
+                    }
+                }).providerModel.querySelector('.request-balance-tooltip')!;
+            const localUpdate = tooltipFor(plan.creditBuckets).querySelector('.request-balance-updated')!.textContent;
+            for (const [hostZone, winterTime, summerTime, expiry] of [
+                ['UTC', '01-01 03:51', '07-01 03:51', '2027/01/01 03:51'],
+                ['America/New_York', '12-31 22:51', '06-30 23:51', '2026/12/31 22:51']
+            ]) {
+                dataset.hostTimeZone = hostZone;
+                const tooltip = tooltipFor(plan.creditBuckets);
+                const rows = tooltip.querySelector('tbody')!.children;
+                assert.deepEqual(
+                    rows.map(row => row.children[3].textContent),
+                    [winterTime, summerTime]
+                );
+                assert.equal(
+                    tooltipFor([]).querySelector('.request-balance-detail')!.textContent,
+                    `订阅到期: ${expiry}`
+                );
+                assert.equal(tooltip.querySelector('.request-balance-updated')!.textContent, localUpdate);
+            }
+        }
+    );
+
+    const subscriptionExpiry = new Date(2027, 0, 1, 16, 51).getTime();
     const fixtures: Array<{
         name: string;
         language?: string;
@@ -1074,6 +1128,37 @@ test('request records render output duration and average speed in static and tot
             }
         },
         {
+            name: 'StepFun history shows the captured quota and subscription expiry in the same row',
+            language: 'zh-cn',
+            summary: '100% ¥0.76',
+            cells: ['累计充值', '赠送金额', '可用余额', '¥50.00', '¥0.00', '¥0.76', '套餐: Token-Plus'],
+            snapshot: {
+                version: 1,
+                provider: 'stepfun',
+                queriedAt,
+                context: snapshotContext,
+                data: {
+                    plan: {
+                        planName: 'Token-Plus',
+                        planState: 'known',
+                        planFamily: 'token',
+                        allowed: true,
+                        creditBuckets: [
+                            {
+                                type: 'subscription',
+                                total: 1600000000,
+                                remaining: 1600000000,
+                                usedPercent: 0
+                            }
+                        ],
+                        expiresAtMs: subscriptionExpiry,
+                        observedAtMs: queriedAt
+                    },
+                    account: { type: 'prepaid', balance: 0.76, totalCashBalance: 50, totalVoucherBalance: 0 }
+                }
+            }
+        },
+        {
             name: 'Compatible preserves multiple units and treats provider names as text',
             snapshot: compatibleSnapshot,
             summary: '¥0.00 $3.00',
@@ -1099,6 +1184,19 @@ test('request records render output duration and average speed in static and tot
             const text = collect(tooltip);
             for (const cell of fixture.cells) {
                 assert.ok(text.includes(cell), `Missing saved cell: ${cell}`);
+            }
+            if (fixture.snapshot.provider === 'stepfun') {
+                const quota = tooltip.querySelector('table')!;
+                assert.deepEqual(
+                    quota.querySelector('thead')!.firstChild!.children.map(cell => cell.textContent),
+                    ['额度类型', '上限值', '剩余量', '重置时间']
+                );
+                assert.deepEqual(
+                    quota.querySelector('tbody')!.firstChild!.children.map(cell => cell.textContent),
+                    ['套餐额度', '1,600M', '1,600M', '01-01 16:51']
+                );
+                assert.ok(text.every(value => !/账号类型|账户类型|订阅到期|剩余 \/ 总额|已用/.test(value)));
+                assert.equal(tooltip.querySelector('.request-balance-table-detail'), null);
             }
             assert.equal(tooltip.querySelector('img'), null);
             assert.equal(tooltip.querySelector('a'), null);

@@ -64,6 +64,8 @@ export interface ProviderQuotaStatusBarOptions<TRaw> {
     titleOf?: (data: TRaw) => string | undefined;
     /** 从数据提取最后更新时间（提供时在 tooltip 尾部展示） */
     lastUpdatedOf?: (data: TRaw) => string | undefined;
+    /** 使用留白区分内容分组，减少窄 tooltip 中的分隔线。 */
+    compactTooltip?: boolean;
 }
 
 export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
@@ -71,6 +73,7 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
     private readonly titleText: () => string;
     private readonly titleOf?: (data: TRaw) => string | undefined;
     private readonly lastUpdatedOf?: (data: TRaw) => string | undefined;
+    private readonly compactTooltip: boolean;
 
     /** 多 key 模式（failover/balance）下全部配置的配额状态 */
     private multiKeyStatus: MultiKeyStatusData<TRaw> | undefined;
@@ -85,6 +88,7 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
         this.titleText = options.title;
         this.titleOf = options.titleOf;
         this.lastUpdatedOf = options.lastUpdatedOf;
+        this.compactTooltip = options.compactTooltip === true;
     }
 
     /**
@@ -376,11 +380,12 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
         md.isTrusted = { enabledCommands: ['gcmp.configSet.switchKey'] };
         const heading = this.titleOf?.(data) ?? this.titleText();
         md.appendMarkdown(`#### ${heading}\n\n`);
+        const separator = this.compactTooltip ? '\n\n' : '\n---\n';
 
         const tables = this.adapter.tables(data);
         for (const [index, table] of tables.entries()) {
             if (index > 0) {
-                md.appendMarkdown('\n---\n');
+                md.appendMarkdown(separator);
             }
             if (table.title) {
                 md.appendMarkdown(`${table.title}\n\n`);
@@ -390,7 +395,7 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
 
         const details = this.adapter.details?.(data) ?? [];
         if (details.length > 0) {
-            md.appendMarkdown('\n---\n');
+            md.appendMarkdown(separator);
             for (const detail of details) {
                 md.appendMarkdown(`${detail}\n`);
             }
@@ -398,14 +403,15 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
 
         const lastUpdated = this.lastUpdatedOf?.(data);
         if (lastUpdated) {
-            md.appendMarkdown('\n---\n');
-            md.appendMarkdown(`**${t('Last updated', '最后更新')}** ${lastUpdated}\n`);
+            md.appendMarkdown(separator);
+            const label = t('Last updated', '最后更新');
+            md.appendMarkdown(`${this.compactTooltip ? label : `**${label}**`} ${lastUpdated}\n`);
         }
 
         const slot = this.config.apiKeyProvider;
         const switchLink = slot ? buildApiKeySwitchLink(slot) : undefined;
         if (switchLink) {
-            md.appendMarkdown('\n---\n');
+            md.appendMarkdown(separator);
             md.appendMarkdown(`\n${switchLink}\n`);
         }
 
@@ -492,12 +498,13 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
             return true;
         }
 
-        const dataAge = Date.now() - this.lastStatusData.timestamp;
+        const { data, timestamp } = this.lastStatusData;
+        const now = Date.now();
+        const dataAge = now - timestamp;
         const CACHE_EXPIRY_THRESHOLD = (5 * 60 - 10) * 1000;
 
-        const resetPoints = this.adapter.refreshHints?.(this.lastStatusData.data, this.lastStatusData.timestamp) ?? [];
-        const minReset = resetPoints.length > 0 ? Math.min(...resetPoints) : 0;
-        if (minReset > 0 && this.lastStatusData.timestamp < minReset && Date.now() >= minReset) {
+        const resetPoints = this.adapter.refreshHints?.(data, timestamp) ?? [];
+        if (resetPoints.some(reset => timestamp < reset && now >= reset)) {
             StatusLogger.debug(`[${this.config.logPrefix}] 缓存写入早于重置点且已越过，触发API刷新`);
             return true;
         }

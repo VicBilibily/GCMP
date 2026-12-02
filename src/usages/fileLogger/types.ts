@@ -14,6 +14,7 @@ import type { ZhipuStatusData } from '../../quota/statusAdapters/zhipu';
 import type { MiniMaxStatusData } from '../../quota/statusAdapters/minimax';
 import type { KimiStatusData } from '../../quota/statusAdapters/kimi';
 import type { OpenCodeStatusData } from '../../quota/statusAdapters/opencode';
+import type { StepFunStatusData } from '../../quota/statusAdapters/stepfun';
 import type { ChatGPTStatusData, RateLimitWindow, RateLimitInfo } from '../../quota/codexQuota';
 import type { GrokStatusData } from '../../quota/grokQuota';
 import type {
@@ -230,6 +231,7 @@ export type RequestStatusData =
     | { provider: 'codex'; data: RequestStatusPayload<CodexRequestStatusData> }
     | { provider: 'grok'; data: RequestStatusPayload<RequestGrokData> }
     | { provider: 'zhipu'; data: ZhipuStatusData }
+    | { provider: 'stepfun'; data: RequestStatusPayload<StepFunStatusData> }
     | { provider: 'compatible'; data: CompatibleRequestStatusData };
 
 export type RequestStatusSnapshot = RequestStatusData & {
