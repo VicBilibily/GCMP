@@ -2,6 +2,26 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.9] - 2026-12-03
+
+### 新增
+
+- **StepFun 用量与余额查询**：新增 StepFun 套餐用量与账户余额查询，可在状态栏、API Key 管理面板和用量记录中查看套餐剩余额度、重置时间与账户余额。
+
+### 修复
+
+- **Anthropic effort-only 推理档位**：Compatible/Anthropic 通道的 effort-only 模型现将请求的推理档位原样写入 `output_config.effort`，SDK 未声明的档位（如 xhigh）不再被误判为不支持而关闭思考；`none` / `minimal` 仍会关闭思考，非 effort-only 模型沿用既有档位映射。
+
+---
+
+### Added
+
+- **StepFun usage and balance queries**: Added StepFun plan usage and account balance queries. Remaining quota, reset times, and account balance are now visible in the status bar, the API key manager, and request history.
+
+### Fixed
+
+- **Anthropic effort-only reasoning levels**: effort-only models on the Compatible/Anthropic channel now write the requested reasoning effort to `output_config.effort` verbatim; levels not declared by the SDK (such as xhigh) no longer incorrectly disable thinking. `none` / `minimal` still disable thinking, and non-effort-only models keep the existing effort mapping.
+
 ## [0.29.8] - 2026-11-25
 
 ### 修复
