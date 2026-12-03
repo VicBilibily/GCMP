@@ -136,6 +136,20 @@
             "tokenPricing": [1.5, 7.5, 0.15]
         },
         {
+            "id": "glm-5.4",
+            "name": "GLM-5.4 (CmdC)",
+            "model": "zai-org/GLM-5.4",
+            "tooltip": "CommandCode GOAT Plan — GLM-5.4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [1.4, 4.4, 0.26]
+        },
+        {
             "id": "glm-5",
             "name": "GLM-5 (CmdC)",
             "model": "zai-org/GLM-5",
@@ -798,6 +812,17 @@
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [0.07, 0.3, 0.01]
+        },
+        {
+            "id": "ergo-1.0",
+            "name": "Ergo-1.0 (CmdC)",
+            "model": "amazon/ergo-1.0",
+            "tooltip": "CommandCode GOAT Plan — Ergo-1.0。",
+            "sdkMode": "openai-sse",
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": false },
+            "tokenPricing": [1, 3, 0.03, 1.25]
         }
     ]
 }

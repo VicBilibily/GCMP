@@ -122,6 +122,11 @@
             "name": "GLM-5.3-FlashX",
             "template": ["1m", "vision", "max-high-low"],
             "reasoningDefault": "max"
+        },
+        "glm-5.4": {
+            "name": "GLM-5.4",
+            "template": ["1m", "vision", "max-high-low"],
+            "reasoningDefault": "max"
         }
     },
     "openai": {
@@ -536,6 +541,15 @@
             "name": "Mistral-Large-4",
             "template": ["1m", "vision"],
             "extraBody": { "reasoning_effort": "high" }
+        }
+    },
+    // Amazon Ergo-1.0：开源权重 agentic 编码模型（2026-12-01 上架），1048576 上下文按 1M 档惯例取 936000+64000，纯文本输入
+    "amazon": {
+        "ergo-1.0": {
+            "name": "Ergo-1.0",
+            "template": "text",
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000
         }
     },
     "anthropic": {

@@ -160,6 +160,7 @@
             "xiaomi/mimo-v2.6-flash": { "localId": "mimo-v2.6-flash" },
             "xiaomi/mimo-v2.6-pro-ultraspeed": { "localId": "mimo-v2.6-pro-ultraspeed" },
             "z-ai/glm-5.3-flashx": { "ref": "zhipu/glm-5.3-flashx", "localId": "glm-5.3-flashx" },
+            "zai-org/GLM-5.4": { "ref": "zhipu/glm-5.4", "localId": "glm-5.4" },
             "stepfun/Step-5-Preview": { "ref": "stepfun/step-5-preview", "localId": "step-5-preview" },
             "stepfun/Step-5": { "ref": "stepfun/step-5", "localId": "step-5" },
             "thinkingmachines/inkling-2-mini": { "localId": "inkling-2-mini" },
@@ -172,6 +173,7 @@
             "moonshotai/Kimi-K3.1-Pro": { "ref": "moonshotai/kimi-k3.1-pro", "localId": "kimi-k3.1-pro" },
             "ornith/ornith-1.5-122b": { "localId": "ornith-1.5-122b" },
             "mistral/mistral-large-4": { "localId": "mistral-large-4" },
+            "amazon/ergo-1.0": { "localId": "ergo-1.0" },
             // 远端清单不含价格与能力，价格按 commandcode 模型页（美元/百万 token）
             "deepseek/deepseek-v4.1-flash-ultrafast": {
                 "ref": "deepseek/deepseek-v4.1-flash",
@@ -197,7 +199,14 @@
             "cline-pass/glm-5.2",
             "cline-pass/kimi-k2.6",
             "cline-pass/kimi-k2.7-code",
-            "cline-pass/deepseek-v4-flash"
+            "cline-pass/deepseek-v4-flash",
+            // 2026-12 平台缩减可用模型：以下调用名已不可用，防止同步回流
+            "cline-pass/deepseek-v4.1-flash",
+            "cline-pass/mimo-v2.6-pro",
+            "cline-pass/mimo-v2.6-flash",
+            "cline-pass/minimax-m3",
+            "cline-pass/qwen3.7-max",
+            "cline-pass/qwen3.7-plus"
         ],
         "defaults": {
             "sdkMode": "openai-sse"
@@ -207,8 +216,6 @@
             "cline-pass/kimi-k3.1-pro": { "overrides": { "reasoningFormat": "nested" } },
             // ClinePass 是仓库内唯一使用 nested 推理请求格式的提供方（其余提供方均为 flat 缺省），
             // 故新增推理模型一律按该约定钉住 reasoningFormat
-            "cline-pass/mimo-v2.6-flash": { "overrides": { "reasoningFormat": "nested" } },
-            "cline-pass/mimo-v2.6-pro": { "overrides": { "reasoningFormat": "nested" } },
             "cline-pass/qwen3.8-max": {
                 "ref": "qwen/qwen3.8-max",
                 "overrides": {
