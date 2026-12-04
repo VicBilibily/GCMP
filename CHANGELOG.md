@@ -2,6 +2,30 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.10] - 2026-12-04
+
+### 修复
+
+- **MiniMax 额度查询与显示**：兼容新版及按模型分组的额度响应，统一状态栏与历史记录展示；周额度按加成显示，低额度告警按加成前比例判断，有限窗口余额全部未知时不再覆盖已有快照。
+- **MiniMax 搜索结果校验**：HTTP 成功但业务失败或结果格式无效时返回错误，避免误报搜索完成；保留合法空结果。
+- **MiniMax 远端配置兼容**：旧远端清单缺少思考兼容字段时补齐内置默认配置，避免清单覆盖导致兼容设置失效。
+
+### 变更
+
+- **MiniMax 套餐标识**：向导、命令与状态栏统一使用 M Plan 名称，原有订阅密钥、命令 ID 和设置保持兼容。
+
+---
+
+### Fixed
+
+- **MiniMax quota queries and display**: Added support for newer and model-grouped quota responses, with consistent display in the status bar and request history. Weekly quota displays include boosts, while low-quota warnings use the unboosted percentage. Responses with unknown balances for all limited windows no longer overwrite existing snapshots.
+- **MiniMax search result validation**: Business errors and malformed results now fail even when HTTP succeeds, instead of being reported as completed searches. Valid empty results remain supported.
+- **MiniMax remote configuration compatibility**: Older remote catalogs missing thinking compatibility fields now inherit bundled defaults, preventing catalog overrides from dropping those settings.
+
+### Changed
+
+- **MiniMax plan naming**: The wizard, commands, and status bar now use the M Plan name. Existing subscription keys, command IDs, and settings remain compatible.
+
 ## [0.29.9] - 2026-12-03
 
 ### 新增
