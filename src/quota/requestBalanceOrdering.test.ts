@@ -195,7 +195,12 @@ const additionalStatuses: RequestStatusData[] = [
     },
     {
         provider: 'minimax-token',
-        data: { limits: [{ label: '5h', limitType: '5h', remaining: 90, remainMs: 60000, resetTime: 123456 }] }
+        data: {
+            limits: [
+                { label: '5h', limitType: '5h', remaining: 90, remainMs: 60000, resetTime: 123456 },
+                { label: 'Weekly', limitType: 'weekly', modelName: 'MiniMax-M4' }
+            ]
+        }
     },
     {
         provider: 'kimi',
@@ -288,6 +293,9 @@ for (const fixture of additionalStatuses) {
         const snapshot = original.statusSnapshots[0];
         if (snapshot.provider === 'commandcode') {
             assert.equal(Reflect.has(snapshot.data.fiveHour!, 'exceeded'), false);
+        } else if (snapshot.provider === 'minimax-token') {
+            assert.equal(snapshot.data.limits[1].modelName, 'MiniMax-M4');
+            assert.equal(Reflect.has(snapshot.data.limits[1], 'remaining'), false);
         } else if (snapshot.provider === 'kimi') {
             for (const detail of [snapshot.data.summary, ...snapshot.data.windows.map(window => window.detail)]) {
                 assert.equal(Reflect.has(detail, 'limit'), false);

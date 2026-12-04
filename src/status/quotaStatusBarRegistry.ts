@@ -54,18 +54,18 @@ export function createMiniMaxStatusBar(): ProviderQuotaStatusBar<MiniMaxStatusDa
     return new ProviderQuotaStatusBar({
         config: {
             id: 'gcmp.statusBar.minimax',
-            name: 'GCMP: MiniMax Token Plan',
+            name: 'GCMP: MiniMax M Plan',
             alignment: vscode.StatusBarAlignment.Right,
             priority: 98,
             refreshCommand: 'gcmp.refreshMiniMaxUsage',
             apiKeyProvider: 'minimax-token',
-            keyDisplayName: 'MiniMax Token Plan',
+            keyDisplayName: 'MiniMax M Plan',
             cacheKeyPrefix: 'minimax',
             logPrefix: 'MiniMax Status Bar',
             icon: '$(gcmp-minimax)'
         },
         adapter: minimaxStatusAdapter,
-        title: () => t('MiniMax Token Plan Usage', 'MiniMax Token Plan 使用情况')
+        title: () => t('MiniMax M Plan Usage', 'MiniMax M Plan 使用情况')
     });
 }
 

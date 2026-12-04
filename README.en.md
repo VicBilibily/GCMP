@@ -108,11 +108,9 @@ GCMP is implementing Copilot Harness compatibility. Until that work is complete,
 
 ### [**MiniMax**](https://platform.minimaxi.com/login)
 
-- **Model list**: See [config/minimax.json](src/providers/config/minimax.json) (Token Plan / PayGo).
-- **Plans**: [Token Plan](https://platform.minimaxi.com/subscribe/token-plan).
-    - **Search**: Integrated Token Plan web search tool, supports `#minimaxWebSearch`.
-    - **Usage tracking**: Status bar displays remaining Token Plan quota.
-    - **International site**: Supports [international Token Plan](https://platform.minimax.io/subscribe/token-plan).
+- **Model list**: See [config/minimax.json](src/providers/config/minimax.json).
+- **Plans**: Supports [M Plan](https://platform.minimax.io/docs/m-plan/intro), [legacy Token Plan](https://platform.minimax.io/docs/m-plan/token-plan-notice), and pay-as-you-go. Existing subscription keys can be reused.
+- **Subscription features**: Use `#minimaxWebSearch`, view remaining quota in the status bar, and switch between China and international endpoints in the wizard.
 
 ### [**MoonshotAI**](https://platform.kimi.com/)
 

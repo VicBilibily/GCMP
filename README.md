@@ -108,11 +108,9 @@ GCMP 正在进行 Copilot Harness 模式兼容实现；兼容完成前，如需�
 
 ### [**MiniMax**](https://platform.minimaxi.com/login)
 
-- **模型列表**：详见 [config/minimax.json](src/providers/config/minimax.json)（Token Plan 套餐 / 按量计费）。
-- **套餐类型**：[Token Plan](https://platform.minimaxi.com/subscribe/token-plan)。
-    - **搜索功能**：集成 Token Plan 联网搜索工具，支持通过 `#minimaxWebSearch` 进行联网搜索。
-    - **用量查询**：已支持状态栏显示周期剩余用量，可查看 Token Plan 套餐用量信息。
-    - **国际站点**：已支持[国际站 Token Plan](https://platform.minimax.io/subscribe/token-plan) 套餐使用。
+- **模型列表**：见 [config/minimax.json](src/providers/config/minimax.json)。
+- **套餐**：支持 [M Plan](https://platform.minimax.cn/docs/m-plan/intro)、[存量 Token Plan](https://platform.minimax.cn/docs/m-plan/token-plan-notice) 和按量计费，原有订阅密钥可继续使用。
+- **订阅功能**：支持 `#minimaxWebSearch`，状态栏显示剩余额度，可在向导中切换国内站和国际站。
 
 ### [**MoonshotAI**](https://platform.kimi.com/)
 

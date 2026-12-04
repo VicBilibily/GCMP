@@ -162,7 +162,8 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                         }
                         return {
                             limitType: limit.limitType,
-                            remaining: finiteAmount(limit.remaining),
+                            ...(limit.modelName !== undefined ? { modelName: statusText(limit.modelName) } : {}),
+                            ...(limit.remaining !== undefined ? { remaining: finiteAmount(limit.remaining) } : {}),
                             resetTime: optionalAmount(limit.resetTime)
                         };
                     })

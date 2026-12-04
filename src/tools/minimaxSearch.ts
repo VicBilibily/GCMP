@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  MiniMax 网络搜索工具
- *  使用 Token Plan API 直接进行 HTTP 请求
+ *  使用 MiniMax 订阅 API 直接进行 HTTP 请求
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
@@ -26,7 +26,7 @@ export interface MiniMaxSearchResult {
     title: string;
     link: string;
     snippet: string; // 内容摘要
-    date: string; // 发布日期
+    date?: string; // 发布日期
 }
 
 /**
@@ -34,10 +34,26 @@ export interface MiniMaxSearchResult {
  */
 export interface MiniMaxSearchResponse {
     organic: MiniMaxSearchResult[]; // 搜索结果列表
-    base_resp: {
+    base_resp?: {
         status_code: number;
-        status_msg: string;
+        status_msg?: string;
     };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ?
+            (value as Record<string, unknown>)
+        :   undefined;
+}
+
+function isSearchResult(value: unknown): value is MiniMaxSearchResult {
+    const result = asRecord(value);
+    return (
+        typeof result?.title === 'string' &&
+        typeof result.link === 'string' &&
+        typeof result.snippet === 'string' &&
+        (result.date === undefined || typeof result.date === 'string')
+    );
 }
 
 /**
@@ -54,8 +70,8 @@ export class MiniMaxSearchTool {
         if (!apiKey) {
             throw new Error(
                 t(
-                    'MiniMax Token Plan API key is not set. Run "GCMP: Set MiniMax Token Plan API Key" first',
-                    'MiniMax Token Plan API密钥未设置，请先运行命令"GCMP: 设置 MiniMax Token Plan API密钥"'
+                    'MiniMax subscription API key is not set. Run "GCMP: Set MiniMax M Plan API Key" first',
+                    'MiniMax 订阅密钥未设置，请先运行「GCMP: 设置 MiniMax M Plan 专用密钥」'
                 )
             );
         }
@@ -87,26 +103,35 @@ export class MiniMaxSearchTool {
             const response = await ConfigManager.fetchWithProxy(requestUrl, requestOptions, {
                 providerKey: 'minimax-token'
             });
-            const data = await response.text();
+            const payload: unknown = await response.json().catch(() => undefined);
+            const parsed = asRecord(payload);
+            const base = asRecord(parsed?.base_resp);
+            const statusCode = base?.status_code;
+            const statusMessage = typeof base?.status_msg === 'string' ? base.status_msg : undefined;
 
             Logger.debug(`📊 [MiniMax Search] Response status: ${response.status}`);
-            Logger.debug(`📄 [MiniMax Search] Response body: ${data}`);
-
-            if (!response.ok) {
-                let errorMessage = `MiniMax search API error ${response.status}`;
-                try {
-                    const errorData = JSON.parse(data);
-                    errorMessage += `: ${errorData.error?.message || JSON.stringify(errorData)}`;
-                } catch {
-                    errorMessage += `: ${data}`;
-                }
-                Logger.error('❌ [MiniMax Search] API returned error', new Error(errorMessage));
-                throw new Error(errorMessage);
+            if (!response.ok || (typeof statusCode === 'number' && statusCode !== 0)) {
+                const httpMessage = asRecord(parsed?.error)?.message;
+                const detail = statusMessage || (typeof httpMessage === 'string' ? httpMessage : '');
+                const status = response.ok ? `status_code ${statusCode}` : `HTTP ${response.status}`;
+                throw new Error(
+                    `MiniMax search API error (${status})${detail ? `: ${detail.replaceAll(apiKey, '[redacted]')}` : ''}`
+                );
             }
 
-            const parsed = JSON.parse(data) as MiniMaxSearchResponse;
-            Logger.info(`✅ [MiniMax Search] Search completed: found ${parsed.organic?.length || 0} results`);
-            return parsed;
+            const results: unknown = parsed?.organic;
+            if (
+                (statusCode !== undefined && statusCode !== 0) ||
+                !Array.isArray(results) ||
+                !results.every(isSearchResult)
+            ) {
+                throw new Error('MiniMax search API returned an invalid response');
+            }
+            Logger.info(`✅ [MiniMax Search] Search completed: found ${results.length} results`);
+            return {
+                organic: results,
+                ...(statusCode === 0 ? { base_resp: { status_code: statusCode, status_msg: statusMessage } } : {})
+            };
         } catch (error) {
             Logger.error('❌ [MiniMax Search] Request failed', error instanceof Error ? error : undefined);
             throw new Error(

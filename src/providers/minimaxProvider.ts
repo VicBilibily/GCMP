@@ -13,6 +13,7 @@ import {
     ProvideLanguageModelChatResponseOptions,
     Progress
 } from 'vscode';
+import { configProviders } from './config';
 import { GenericModelProvider } from './genericModelProvider';
 import { ProviderConfig, ModelConfig } from '../types/sharedTypes';
 import { Logger } from '../utils/runtime/logger';
@@ -28,6 +29,26 @@ import { MiniMaxWizard } from '../wizards/minimaxWizard';
 export class MiniMaxProvider extends GenericModelProvider implements LanguageModelChatProvider {
     constructor(context: vscode.ExtensionContext, providerKey: string, providerConfig: ProviderConfig) {
         super(context, providerKey, providerConfig);
+    }
+
+    // 旧远端清单整条覆盖同 ID 的内置模型，补齐思考参数的默认配置。
+    protected override applyProviderConfigOverrides(config: ProviderConfig): ProviderConfig {
+        const models = config.models.map(model => {
+            const builtin = configProviders.minimax.models.find(item => item.id === model.id);
+            if (
+                model.sdkMode !== 'anthropic' ||
+                builtin?.extraBody?.thinking !== null ||
+                (model.model || model.id) !== (builtin.model || builtin.id)
+            ) {
+                return model;
+            }
+            return {
+                ...model,
+                thinkingFormat: model.thinkingFormat ?? builtin.thinkingFormat,
+                extraBody: { thinking: null, ...model.extraBody }
+            };
+        });
+        return super.applyProviderConfigOverrides({ ...config, models });
     }
 
     /**
@@ -60,7 +81,7 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
             provider._onDidChangeLanguageModelChatInformation.fire();
         });
 
-        // 注册设置 Token Plan 专用密钥命令
+        // 注册设置 M Plan 专用密钥命令
         const setCodingKeyCommand = vscode.commands.registerCommand(
             `gcmp.${providerKey}.setTokenPlanApiKey`,
             async () => {
@@ -72,11 +93,11 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
             }
         );
 
-        // 注册设置 Token Plan 接入点命令
+        // 注册设置 M Plan 接入点命令
         const setCodingPlanEndpointCommand = vscode.commands.registerCommand(
             `gcmp.${providerKey}.setTokenPlanEndpoint`,
             async () => {
-                Logger.info(`User manually opened ${providerConfig.displayName} Token Plan endpoint selection`);
+                Logger.info(`User manually opened ${providerConfig.displayName} M Plan endpoint selection`);
                 await MiniMaxWizard.setCodingPlanEndpoint(providerConfig.displayName);
             }
         );
@@ -104,8 +125,8 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
     }
 
     /**
-     * 迁移旧 Coding Plan Key 到新 Token Plan Key
-     * 检测旧的 'minimax-coding' 密钥，若存在且新 'minimax-token' 不存在，则自动迁移
+     * 迁移旧 Coding Plan Key 到现有套餐槽位
+     * 检测旧的 'minimax-coding' 密钥，若存在且 'minimax-token' 不存在，则自动迁移
      */
     private static async migrateCodingPlanKey(displayName: string): Promise<boolean> {
         const OLD_KEY = 'minimax-coding';
@@ -121,7 +142,7 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
             if (hasNewKey) {
                 // 新旧 key 都存在，只清理旧 key
                 await ApiKeyManager.deleteApiKey(OLD_KEY);
-                Logger.info(`${displayName}: cleaned up old Coding Plan key (new Token Plan key already exists)`);
+                Logger.info(`${displayName}: cleaned up old Coding Plan key (subscription key already exists)`);
                 return false;
             }
 
@@ -131,7 +152,7 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
                 await ApiKeyManager.setApiKey(NEW_KEY, oldKey);
                 await ApiKeyManager.deleteApiKey(OLD_KEY);
                 Logger.info(
-                    `${displayName}: migrated old Coding Plan key to new Token Plan key (minimax-coding → minimax-token)`
+                    `${displayName}: migrated old Coding Plan key to the subscription slot (minimax-coding → minimax-token)`
                 );
                 return true;
             }
@@ -152,7 +173,7 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
     private async ensureApiKeyForModel(modelConfig: ModelConfig): Promise<string> {
         const providerKey = this.getProviderKeyForModel(modelConfig);
         const isTokenPlan = providerKey === 'minimax-token';
-        const keyType = isTokenPlan ? 'Token Plan' : 'standard';
+        const keyType = isTokenPlan ? 'M Plan' : 'standard';
 
         // 检查是否已有密钥
         const hasApiKey = await ApiKeyManager.hasValidApiKey(providerKey);
@@ -167,7 +188,7 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
         Logger.warn(`Model ${modelConfig.name} is missing the ${keyType} API key, entering setup flow`);
 
         if (isTokenPlan) {
-            // Token Plan 模型直接进入专用密钥设置
+            // M Plan 模型直接进入专用密钥设置
             await MiniMaxWizard.setCodingPlanApiKey(
                 this.providerConfig.displayName,
                 this.providerConfig.codingKeyTemplate
@@ -271,12 +292,12 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
         const apiKey = await this.ensureApiKeyForModel(modelConfig);
 
         if (!apiKey) {
-            const keyType = providerKey === 'minimax-token' ? 'Token Plan' : 'standard';
+            const keyType = providerKey === 'minimax-token' ? 'M Plan' : 'standard';
             throw new Error(`${this.providerConfig.displayName}: invalid ${keyType} API key`);
         }
 
         Logger.debug(
-            `${this.providerConfig.displayName}: about to handle request using ${providerKey === 'minimax-token' ? 'Token Plan' : 'standard'} key - model: ${modelConfig.name}`
+            `${this.providerConfig.displayName}: about to handle request using ${providerKey === 'minimax-token' ? 'M Plan' : 'standard'} key - model: ${modelConfig.name}`
         );
 
         const {
@@ -359,7 +380,7 @@ export class MiniMaxProvider extends GenericModelProvider implements LanguageMod
     }
 
     /**
-     * 国际站切换：Token Plan 接入点为 minimax.io 时将国内站域名替换为国际站域名
+     * 国际站切换：M Plan 接入点为 minimax.io 时将国内站域名替换为国际站域名
      */
     protected override resolveRequestBaseUrl(modelConfig: ModelConfig, siteOverride?: string): string | undefined {
         const baseUrl = super.resolveRequestBaseUrl(modelConfig, siteOverride);

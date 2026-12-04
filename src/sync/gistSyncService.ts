@@ -50,7 +50,7 @@ export const KNOWN_KEY_LABELS: Record<string, string> = {
     hyper: 'Charm Hyper',
     clinepass: 'ClinePass',
     // ── 多密钥变体 ──
-    'minimax-token': 'MiniMax Token Plan',
+    'minimax-token': 'MiniMax M Plan',
     'dashscope-coding': 'DashScope Coding Plan',
     'dashscope-token': 'DashScope Token Plan (Team)',
     'dashscope-token-personal': 'DashScope Token Plan (Personal)',

@@ -4,6 +4,11 @@ import type { QuotaTable } from '../../../quota/types';
 import { buildOpenCodeUsageSummary } from '../../../quota/parsers/opencodeUsage';
 import { isKimiMonthlyCapEnabled } from '../../../quota/parsers/kimiUsageParser';
 import {
+    formatMiniMaxQuotaRemaining,
+    formatMiniMaxQuotaSummary,
+    formatMiniMaxQuotaWindowLabel
+} from '../../../quota/parsers/minimaxDisplay';
+import {
     buildStepFunBalanceTable,
     buildStepFunDetails,
     buildStepFunLimitsTable,
@@ -282,15 +287,7 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
         }
         case 'minimax-token': {
             const { limits } = snapshot.data;
-            const weekly = limits.filter(limit => limit.limitType === 'weekly').map(limit => limit.remaining);
-            const hourly = limits.filter(limit => limit.limitType === '5h').map(limit => limit.remaining);
-            section.text =
-                weekly.length ? `${Math.min(...weekly)}%`
-                : hourly.length ? `${Math.min(...hourly)}%`
-                : '-';
-            if (weekly.length && hourly.length) {
-                section.text += ` (${Math.min(...hourly)}%)`;
-            }
+            section.text = formatMiniMaxQuotaSummary(limits);
             section.tables = [
                 {
                     columns: [
@@ -299,10 +296,8 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
                         translate('Reset Time', '重置时间')
                     ],
                     rows: limits.map(limit => [
-                        limit.limitType === '5h' ?
-                            translate('Every 5 Hours', '每 5 小时')
-                        :   translate('Weekly quota', '每周限额'),
-                        `${limit.remaining}%`,
+                        formatMiniMaxQuotaWindowLabel(limit, translate),
+                        formatMiniMaxQuotaRemaining(limit.remaining),
                         limit.resetTime ? dateText(limit.resetTime, '-') : '-'
                     ]),
                     align: ['left', 'right', 'center'],

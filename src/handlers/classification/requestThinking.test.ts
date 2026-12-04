@@ -4,7 +4,7 @@ import test from 'node:test';
 import type * as vscode from 'vscode';
 import { configProviders } from '../../providers/config';
 import type { GenericModelProvider } from '../../providers/genericModelProvider';
-import type { ModelChatResponseOptions, ModelConfig } from '../../types/sharedTypes';
+import type { ModelChatResponseOptions, ModelConfig, ProviderConfig } from '../../types/sharedTypes';
 import type { RequestKind } from './requestClassifier';
 import type { AgentRole, EvidenceLevel, RequestClassificationMetadata } from './requestClassification';
 import { setScopedRequestClassification } from './requestClassification';
@@ -25,6 +25,7 @@ interface RequestModules {
     classifier: typeof import('./requestClassifier');
     OpenAIHandler: typeof import('../openai/openaiHandler').OpenAIHandler;
     AnthropicHandler: typeof import('../anthropic/anthropicHandler').AnthropicHandler;
+    MiniMaxProvider: typeof import('../../providers/minimaxProvider').MiniMaxProvider;
     OpenAIResponsesMessageConverter: typeof import('../openai/openaiResponsesMessageConverter').OpenAIResponsesMessageConverter;
     OpenAIResponsesRequestBuilder: typeof import('../openai/openaiResponsesRequestBuilder').OpenAIResponsesRequestBuilder;
 }
@@ -57,6 +58,24 @@ async function getModules(): Promise<RequestModules> {
         if (id.endsWith('/versionManager')) {
             return { VersionManager: {} };
         }
+        if (id === './genericModelProvider') {
+            return {
+                GenericModelProvider: class {
+                    readonly providerConfig: ProviderConfig;
+
+                    constructor(_context: unknown, _key: string, config: ProviderConfig) {
+                        this.providerConfig = this.applyProviderConfigOverrides(config);
+                    }
+
+                    protected applyProviderConfigOverrides(config: ProviderConfig): ProviderConfig {
+                        return config;
+                    }
+                }
+            };
+        }
+        if (id === '../wizards/minimaxWizard') {
+            return { MiniMaxWizard: {} };
+        }
         if (id.endsWith('/usagesManager')) {
             return { TokenUsagesManager: {} };
         }
@@ -77,13 +96,15 @@ async function getModules(): Promise<RequestModules> {
         import('./requestClassifier'),
         import('../openai/openaiHandler'),
         import('../anthropic/anthropicHandler'),
+        import('../../providers/minimaxProvider'),
         import('../openai/openaiResponsesMessageConverter'),
         import('../openai/openaiResponsesRequestBuilder')
     ])
-        .then(([classifier, openai, anthropic, converter, responses]) => ({
+        .then(([classifier, openai, anthropic, minimax, converter, responses]) => ({
             classifier,
             OpenAIHandler: openai.OpenAIHandler,
             AnthropicHandler: anthropic.AnthropicHandler,
+            MiniMaxProvider: minimax.MiniMaxProvider,
             OpenAIResponsesMessageConverter: converter.OpenAIResponsesMessageConverter,
             OpenAIResponsesRequestBuilder: responses.OpenAIResponsesRequestBuilder
         }))
@@ -652,6 +673,45 @@ for (const modelId of ['step-5-billing', 'step-5-step-plan']) {
         }
     });
 }
+
+test('MiniMax M4 和 M3.1 Flash 省略 thinking，保留所选推理档位', async () => {
+    const models = configProviders.minimax.models.filter(model =>
+        /^MiniMax-M(?:4|3\.1-Flash)(?:-Token-Plan)?$/.test(model.id)
+    );
+    assert.equal(models.length, 4);
+    for (const config of models) {
+        const modelConfig = { ...config, thinking: config.thinking };
+        const selected = await buildRequest(
+            'anthropic',
+            'main-agent',
+            { thinking: 'adaptive', reasoningEffort: 'xhigh' },
+            modelConfig
+        );
+        assert.equal(Object.hasOwn(selected, 'thinking'), false, config.id);
+        assert.equal(selected.output_config?.effort, 'xhigh', config.id);
+
+        for (const reasoningEffort of [undefined, 'none', 'minimal'] as const) {
+            const request = await buildRequest('anthropic', 'main-agent', { reasoningEffort }, modelConfig);
+            assert.equal(Object.hasOwn(request, 'thinking'), false, config.id);
+            assert.equal(request.output_config, undefined, config.id);
+        }
+    }
+});
+
+test('旧版 MiniMax Flash 远端清单补齐兼容配置，不覆盖其他参数', async () => {
+    const { MiniMaxProvider } = await getModules();
+    const builtin = configProviders.minimax;
+    const flash = builtin.models.find(model => model.id === 'MiniMax-M3.1-Flash-Token-Plan');
+    assert.ok(flash);
+    const legacy = { ...flash, thinkingFormat: undefined, extraBody: { output_config: { effort: 'high' } } };
+    const provider = new MiniMaxProvider({} as vscode.ExtensionContext, 'minimax', { ...builtin, models: [legacy] });
+    const [config] = provider.providerConfig.models;
+    const modelConfig = { ...config, thinking: config.thinking };
+    const request = await buildRequest('anthropic', 'main-agent', { reasoningEffort: 'xhigh' }, modelConfig);
+    assert.equal(Object.hasOwn(request, 'thinking'), false);
+    assert.equal(request.output_config?.effort, 'xhigh');
+    assert.deepEqual(config.extraBody, { thinking: null, output_config: { effort: 'high' } });
+});
 
 test('Anthropic 推理强度仅由 thinkingFormat 决定，不依赖模型名称或别名', async () => {
     const models = [

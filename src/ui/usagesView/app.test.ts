@@ -891,6 +891,20 @@ test('request records render output duration and average speed in static and tot
             }
         },
         {
+            name: 'MiniMax renders unknown five-hour quota separately from the M4 weekly window',
+            summary: '42%',
+            cells: ['Every 5 Hours', '-', 'Weekly quota (MiniMax-M4)', '42%'],
+            snapshot: {
+                version: 1,
+                provider: 'minimax-token',
+                queriedAt,
+                context: snapshotContext,
+                data: {
+                    limits: [{ limitType: '5h' }, { limitType: 'weekly', modelName: 'MiniMax-M4', remaining: 42 }]
+                }
+            }
+        },
+        {
             name: 'Kimi preserves all windows, booster details and concurrency',
             summary: '75% (90%) $12.50',
             cells: [
