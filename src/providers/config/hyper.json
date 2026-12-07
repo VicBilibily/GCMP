@@ -51,6 +51,19 @@
             "tokenPricing": [0.098, 0.334, 0.049]
         },
         {
+            "id": "glm-5.4",
+            "name": "GLM-5.4 (Hyper)",
+            "tooltip": "Charm Hyper — GLM-5.4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [1.7, 5, 0.16]
+        },
+        {
             "id": "glm-5.3",
             "name": "GLM-5.3 (Hyper)",
             "tooltip": "Charm Hyper — GLM-5.3。",
@@ -186,6 +199,20 @@
             "reasoningDefault": "high",
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [1.5, 4.5, 0.075]
+        },
+        {
+            "id": "qwen4-35b-a3b",
+            "name": "Qwen4-35B-A3B (Hyper)",
+            "tooltip": "Charm Hyper — Qwen4-35B-A3B。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["none", "low", "high", "xhigh"],
+            "reasoningDefault": "high",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.1, 0.4, 0.003],
+            "thinkingFormat": "effort-none"
         },
         {
             "id": "muse-spark-open",

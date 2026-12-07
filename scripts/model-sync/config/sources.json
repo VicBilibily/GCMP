@@ -18,6 +18,11 @@
                     "capabilities": { "toolCalling": true, "imageInput": false }
                 }
             },
+            "glm-5.4": { "ref": "zhipu/glm-5.4" },
+            "qwen4-35b-a3b": {
+                "ref": "qwen/qwen4-35b-a3b",
+                "overrides": { "thinkingFormat": "effort-none" }
+            },
             "inkling": { "ref": "thinkingmachines/inkling" },
             "kimi-k3.1-pro": { "ref": "moonshotai/kimi-k3.1-pro" },
             "muse-spark-open": { "ref": "meta/muse-spark-open" }
@@ -34,10 +39,9 @@
         // models 清单端点为协议无关根（inference/go/v1），条目归属以 OpenAI 兼容根为基准；
         // Anthropic / Gemini 系条目端点不同源，由 modelRules 命中归属
         "localBaseUrl": "https://opencode.ai/inference/go/openai/v1",
-        "excludedModelIds": [],
         "excludedModelIdPrefixes": ["deepseek-flash", "glm-5.1", "qwen3.6", "jev-"],
         // 免费模型不入预置，-free 后缀一律过滤
-        "excludedModelIdSuffixes": ["-free", "-alpha"],
+        "excludedModelIdSuffixes": ["-free", "-alpha", "-contributor"],
         // decision（决策/打分模型）与 embedding（向量模型）不是对话模型，不入预置
         "excludedModelIdSubstrings": ["decision", "embedding"],
         "defaults": {
@@ -72,6 +76,17 @@
             }
         ],
         "models": {
+            // Go 模型清单适配器只读取 ID，定价按官方 Go 模型页
+            "glm-5.4": { "ref": "zhipu/glm-5.4", "overrides": { "tokenPricing": [1.4, 4.4, 0.26] } },
+            "minimax-m4": {
+                "ref": "minimax/minimax-m4",
+                // M4 推荐 Chat Completions，与 M3 的 Anthropic 端点分开
+                "overrides": {
+                    "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+                    "sdkMode": "openai-sse",
+                    "tokenPricing": [0.8, 3.1, 0.05]
+                }
+            },
             "mimo-v2.6-pro": { "ref": "xiaomi/mimo-v2.6-pro" },
             "mimo-v2.6-flash": { "ref": "xiaomi/mimo-v2.6-flash" },
             "gpt-6-luna": { "ref": "openai/gpt-6-luna" },
@@ -106,7 +121,8 @@
         "target": "src/providers/config/commandcode.json",
         "nameSuffix": "(CmdC)",
         "tooltipPrefix": "CommandCode GOAT Plan",
-        "excludedModelIds": [],
+        // 官网标注限免，按免费模型不入预置规则排除
+        "excludedModelIds": ["subquadratic/subq-savant-1.4"],
         "excludedModelIdPrefixes": [
             // 默认过滤，除非在 models 中手动登记包含
             "claude-",
@@ -164,12 +180,14 @@
             "stepfun/Step-5-Preview": { "ref": "stepfun/step-5-preview", "localId": "step-5-preview" },
             "stepfun/Step-5": { "ref": "stepfun/step-5", "localId": "step-5" },
             "thinkingmachines/inkling-2-mini": { "localId": "inkling-2-mini" },
+            "thinkingmachines/inkling-2-small": { "localId": "inkling-2-small" },
             "deepseek/deepseek-v4.1-flash-fast": { "localId": "deepseek-v4.1-flash-fast" },
             "minimax/minimax-m3.1-flash": {
                 "localId": "minimax-m3.1-flash",
                 // 远端清单无定价，按 MiniMax 官方参考价展示
                 "overrides": { "tokenPricing": [0.15, 0.6, 0.015] }
             },
+            "minimax/minimax-m4": { "localId": "minimax-m4" },
             "moonshotai/Kimi-K3.1-Pro": { "ref": "moonshotai/kimi-k3.1-pro", "localId": "kimi-k3.1-pro" },
             "ornith/ornith-1.5-122b": { "localId": "ornith-1.5-122b" },
             "mistral/mistral-large-4": { "localId": "mistral-large-4" },

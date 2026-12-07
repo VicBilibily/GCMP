@@ -802,6 +802,18 @@
             "tokenPricing": [1.5, 4.5, 0.075, 1.875]
         },
         {
+            "id": "inkling-2-small",
+            "name": "Inkling-2-Small (CmdC)",
+            "model": "thinkingmachines/inkling-2-small",
+            "tooltip": "CommandCode GOAT Plan — Inkling-2-Small。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.3, 1, 0.03]
+        },
+        {
             "id": "inkling-2-mini",
             "name": "Inkling-2-Mini (CmdC)",
             "model": "thinkingmachines/inkling-2-mini",
@@ -823,6 +835,20 @@
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": false },
             "tokenPricing": [1, 3, 0.03, 1.25]
+        },
+        {
+            "id": "minimax-m4",
+            "name": "MiniMax-M4 (CmdC)",
+            "model": "minimax/minimax-m4",
+            "tooltip": "CommandCode GOAT Plan — MiniMax-M4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.8, 3.1, 0.05]
         }
     ]
 }
