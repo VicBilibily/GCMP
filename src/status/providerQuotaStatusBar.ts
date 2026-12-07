@@ -74,6 +74,7 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
     private readonly titleOf?: (data: TRaw) => string | undefined;
     private readonly lastUpdatedOf?: (data: TRaw) => string | undefined;
     private readonly compactTooltip: boolean;
+    private redrawAt: number | undefined;
 
     /** 多 key 模式（failover/balance）下全部配置的配额状态 */
     private multiKeyStatus: MultiKeyStatusData<TRaw> | undefined;
@@ -114,6 +115,7 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
         this.multiKeyCollectionGeneration++;
         this.failoverToggleSubscription?.dispose();
         this.failoverToggleSubscription = undefined;
+        this.redrawAt = undefined;
         this.multiKeyStatus = undefined;
         this.multiKeyCollecting = undefined;
         super.dispose();
@@ -326,17 +328,38 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
         return this.multiKeyStatus;
     }
 
+    protected override updateStatusBarUI(data: TRaw): void {
+        const renderedAt = Date.now();
+        super.updateStatusBarUI(data);
+        const hints = this.adapter.redrawHints;
+        this.redrawAt = undefined;
+        if (hints && this.statusBarItem) {
+            const next = (value: TRaw) => {
+                for (const time of hints(value)) {
+                    if (time > renderedAt && (this.redrawAt === undefined || time < this.redrawAt)) {
+                        this.redrawAt = time;
+                    }
+                }
+            };
+            next(data);
+            if (isMultiKeyMode(this.config.apiKeyProvider)) {
+                for (const entry of this.multiKeyStatus?.entries ?? []) {
+                    if (entry.status === 'success' && entry.data !== undefined) {
+                        next(entry.data);
+                    }
+                }
+            }
+        }
+    }
+
     protected override onCachePolled(): void {
-        if (
-            !this.context ||
-            this.isLoading ||
-            this.statusBarErrorDisplayed ||
-            !isMultiKeyMode(this.config.apiKeyProvider)
-        ) {
+        if (!this.context || this.isLoading || this.statusBarErrorDisplayed) {
             return;
         }
         const previous = this.multiKeyStatus;
-        if (this.readMultiKeyFromCache() !== previous && this.lastStatusData) {
+        const multiKeyChanged = isMultiKeyMode(this.config.apiKeyProvider) && this.readMultiKeyFromCache() !== previous;
+        const redrawDue = this.redrawAt !== undefined && Date.now() >= this.redrawAt;
+        if (this.lastStatusData && (multiKeyChanged || redrawDue)) {
             this.updateStatusBarUI(this.lastStatusData.data);
         }
     }
@@ -477,6 +500,7 @@ export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
      */
     protected override onApiKeyChangeDetected(): void {
         super.onApiKeyChangeDetected();
+        this.redrawAt = undefined;
         this.multiKeyCollectionGeneration++;
         this.multiKeyCollecting = undefined;
         this.multiKeyStatus = undefined;

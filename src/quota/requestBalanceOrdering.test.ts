@@ -86,16 +86,83 @@ test('raw quota without a money balance replaces older account data and expires 
     const raw: RequestStatusData = {
         provider: 'zhipu',
         data: {
-            limits: [{ type: 'TOKENS_LIMIT', unit: 6, percentage: 25, nextResetTime: now + 60_000 }],
+            limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 25, nextResetTime: now + 60_000 }],
+            boosterRemainingQuota: 35650,
+            boosterOrders: [
+                {
+                    totalQuota: 30000,
+                    remainingQuota: 25650,
+                    expiresAtMs: now + 30_000
+                }
+            ],
+            boosterBalances: [
+                { expiresAtMs: now + 30_000, remainingQuota: 25650 },
+                { expiresAtMs: now + 60_000, remainingQuota: 10000 }
+            ],
             nextResetTime: now + 60_000
         }
     };
     cacheRequestBalanceByKeyHash('zhipu', hash, [], now, raw);
     const snapshot = getCachedRequestBalanceByKeyHash('zhipu', hash);
     assert.deepEqual(snapshot?.entries, []);
-    assert.equal(snapshot?.statusSnapshots?.[0].provider, 'zhipu');
-    now += 300_001;
+    const status = snapshot?.statusSnapshots?.[0];
+    assert.ok(status?.provider === 'zhipu');
+    assert.equal(status.data.limits[0].type, 'CREDIT_LIMIT');
+    now += 60_000;
+    const captured = getCachedRequestBalanceByKeyHash('zhipu', hash)?.statusSnapshots?.[0];
+    assert.ok(captured?.provider === 'zhipu');
+    assert.equal(captured.data.boosterRemainingQuota, 35650);
+    assert.deepEqual(captured.data.boosterOrders, [
+        {
+            totalQuota: 30000,
+            remainingQuota: 25650,
+            expiresAtMs: now - 30_000
+        }
+    ]);
+    assert.equal(Reflect.has(captured.data, 'boosterBalances'), false);
+    now += 240_001;
     assert.equal(getCachedRequestBalanceByKeyHash('zhipu', hash), undefined);
+});
+
+test('preserves a failed Zhipu booster query without turning it into an empty list', () => {
+    const queriedAt = Date.now();
+    const hash = hashRequestApiKey('zhipu-failed-booster');
+    cacheRequestBalanceByKeyHash('zhipu', hash, [], queriedAt, {
+        provider: 'zhipu',
+        data: { limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 100 }], boosterQueryFailed: true }
+    });
+    const cached = getCachedRequestBalanceByKeyHash('zhipu', hash)?.statusSnapshots?.[0];
+    assert.ok(cached?.provider === 'zhipu');
+    const saved = JSON.parse(JSON.stringify(cached.data)) as unknown;
+    assert.deepEqual(saved, {
+        limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 100 }],
+        boosterQueryFailed: true
+    });
+});
+
+test('preserves a degraded Zhipu quota snapshot with a usable queued pack after serialization', () => {
+    const queriedAt = Date.now();
+    const hash = hashRequestApiKey('zhipu-queued-booster');
+    cacheRequestBalanceByKeyHash('zhipu', hash, [{ id: 'zhipu', balance: 0, currency: 'CNY' }], queriedAt, {
+        provider: 'zhipu',
+        data: {
+            limits: [],
+            planQueryFailed: true,
+            boosterOrders: [],
+            boosterRemainingQuota: 9000,
+            account: { balance: 0 }
+        }
+    });
+    const cached = getCachedRequestBalanceByKeyHash('zhipu', hash)?.statusSnapshots?.[0];
+    assert.ok(cached?.provider === 'zhipu');
+    const saved = JSON.parse(JSON.stringify(cached.data)) as unknown;
+    assert.deepEqual(saved, {
+        limits: [],
+        planQueryFailed: true,
+        boosterOrders: [],
+        boosterRemainingQuota: 9000,
+        account: { balance: 0 }
+    });
 });
 
 test('compatible raw entries preserve separate query times and credential isolation', context => {

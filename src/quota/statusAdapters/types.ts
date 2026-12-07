@@ -31,8 +31,10 @@ export interface QuotaStatusAdapter<TRaw> {
     /** 账户余额映射；仅由成功的状态栏查询快照写入 usage 日志缓存 */
     requestBalance?(data: TRaw): RequestBalanceLog['entries'];
     requestStatus?(data: TRaw): RequestStatusData;
-    /** 返回未来重置点时间戳；缓存写入早于重置点且当前已越过时触发刷新 */
+    /** 缓存查询早于某个重置或到期点且当前已越过时，允许定时刷新。 */
     refreshHints?(data: TRaw, cachedAt: number): number[];
+    /** 这些时间点会改变已缓存数据的展示；越过时只重绘，不额外发起查询。 */
+    redrawHints?(data: TRaw): number[];
 }
 
 export { t };

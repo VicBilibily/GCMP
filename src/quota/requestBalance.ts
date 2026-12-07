@@ -283,7 +283,11 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                 provider: status.provider,
                 data: {
                     limits: status.data.limits.map(limit => {
-                        if (limit.type !== 'TIME_LIMIT' && limit.type !== 'TOKENS_LIMIT') {
+                        if (
+                            limit.type !== 'TIME_LIMIT' &&
+                            limit.type !== 'TOKENS_LIMIT' &&
+                            limit.type !== 'CREDIT_LIMIT'
+                        ) {
                             throw new Error('Invalid quota type');
                         }
                         return {
@@ -295,6 +299,29 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                             nextResetTime: optionalAmount(limit.nextResetTime)
                         };
                     }),
+                    ...(status.data.planQueryFailed === true ? { planQueryFailed: status.data.planQueryFailed } : {}),
+                    ...(status.data.boosterQueryFailed === true ?
+                        { boosterQueryFailed: status.data.boosterQueryFailed }
+                    :   {}),
+                    ...(status.data.boosterRemainingQuota !== undefined ?
+                        { boosterRemainingQuota: finiteAmount(status.data.boosterRemainingQuota) }
+                    :   {}),
+                    ...(status.data.boosterOrders ?
+                        {
+                            boosterOrders: status.data.boosterOrders.map(order => ({
+                                ...(order.totalQuota !== undefined ?
+                                    { totalQuota: finiteAmount(order.totalQuota) }
+                                :   {}),
+                                ...(order.remainingQuota !== undefined ?
+                                    { remainingQuota: finiteAmount(order.remainingQuota) }
+                                :   {}),
+                                ...(order.expiresAtMs !== undefined ?
+                                    { expiresAtMs: finiteAmount(order.expiresAtMs) }
+                                :   {}),
+                                ...(order.expireTime !== undefined ? { expireTime: statusText(order.expireTime) } : {})
+                            }))
+                        }
+                    :   {}),
                     ...(status.data.account ?
                         {
                             account: {

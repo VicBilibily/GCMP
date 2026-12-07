@@ -865,6 +865,207 @@ test('request records render output duration and average speed in static and tot
     );
 
     const subscriptionExpiry = new Date(2027, 0, 1, 16, 51).getTime();
+    await context.test('Zhipu keeps the MCP quota visible instead of falling back to a hidden balance', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'en';
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [{ id: 'zhipu', balance: 0, currency: 'CNY' }],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [{ type: 'TIME_LIMIT', unit: 5, percentage: 20, usage: 100, remaining: 80 }],
+                            account: { balance: 0 }
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, 'MCP: 80');
+        const table = providerModel.querySelector('.request-balance-tooltip')?.querySelector('table');
+        assert.deepEqual(
+            table?.querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
+            ['MCP Monthly', '100', '80', '-']
+        );
+    });
+
+    await context.test('Zhipu without a plan summarizes only the balance but lists saved booster packs', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'zh-cn';
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [],
+                            account: { balance: 0 },
+                            boosterOrders: [{ totalQuota: 42, remainingQuota: 35, expireTime: '01-31 10:00' }]
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '¥0.00');
+        const table = providerModel.querySelector('.request-balance-tooltip')?.querySelector('table');
+        assert.equal(table?.querySelector('caption')?.textContent, '加油包列表');
+        assert.deepEqual(
+            table?.querySelector('thead')?.firstChild?.children.map(cell => cell.textContent),
+            ['#', '总额度', '剩余量', '过期时间']
+        );
+        assert.deepEqual(
+            table?.querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
+            ['1', '42', '35', '01-31 10:00']
+        );
+    });
+
+    await context.test('Zhipu history preserves usable queued credits after a plan query failure', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'zh-cn';
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [{ id: 'zhipu', balance: 0, currency: 'CNY' }],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [],
+                            planQueryFailed: true,
+                            boosterRemainingQuota: 35,
+                            boosterOrders: [],
+                            account: { balance: 0 }
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '35 积分');
+        assert.equal(providerModel.querySelector('.request-balance-tooltip')?.querySelector('table'), null);
+    });
+
+    await context.test(
+        'Zhipu history distinguishes unavailable balance and booster queries from zero usage',
+        subtest => {
+            const previousLanguage = documentStub.documentElement.lang;
+            subtest.after(() => {
+                documentStub.documentElement.lang = previousLanguage;
+            });
+            documentStub.documentElement.lang = 'en';
+            const withSnapshot = (data: Extract<RequestStatusSnapshot, { provider: 'zhipu' }>['data']) =>
+                render({
+                    balance: {
+                        queriedAt,
+                        entries: [],
+                        statusSnapshots: [{ version: 1, provider: 'zhipu', queriedAt, data }]
+                    }
+                }).providerModel;
+            const noPlan = withSnapshot({
+                limits: [],
+                boosterRemainingQuota: 35,
+                boosterOrders: [{ totalQuota: 42, remainingQuota: 35 }]
+            });
+            assert.equal(noPlan.querySelector('.request-balance-summary')?.textContent, '-');
+            assert.equal(noPlan.querySelector('.request-balance-detail')?.textContent, 'Account balance query failed');
+            assert.ok(noPlan.querySelector('.request-balance-tooltip')?.querySelector('table'));
+
+            const withoutPacks = withSnapshot({
+                limits: [],
+                boosterOrders: []
+            });
+            assert.equal(withoutPacks.querySelector('.request-balance-summary')?.textContent, '-');
+            assert.equal(
+                withoutPacks.querySelector('.request-balance-detail')?.textContent,
+                'Account balance query failed'
+            );
+
+            const failedOrders = withSnapshot({
+                limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 100 }],
+                boosterQueryFailed: true,
+                account: { balance: 0 }
+            });
+            assert.equal(failedOrders.querySelector('.request-balance-summary')?.textContent, '0%');
+            assert.equal(
+                failedOrders.querySelector('.request-balance-detail')?.textContent,
+                'Booster pack query failed'
+            );
+        }
+    );
+
+    await context.test('Zhipu history keeps expired packs and formats both dates in the host timezone', subtest => {
+        const { documentElement } = documentStub;
+        const previousLanguage = documentElement.lang;
+        const previousZone = documentElement.dataset.hostTimeZone;
+        documentElement.lang = 'en';
+        documentElement.dataset.hostTimeZone = 'America/New_York';
+        subtest.after(() => {
+            documentElement.lang = previousLanguage;
+            if (previousZone === undefined) {
+                delete documentElement.dataset.hostTimeZone;
+            } else {
+                documentElement.dataset.hostTimeZone = previousZone;
+            }
+        });
+        const deadline = Date.parse('2027-01-01T03:51:00Z');
+        subtest.mock.method(Date, 'now', () => deadline + 60_000);
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [
+                                { type: 'CREDIT_LIMIT', unit: 6, percentage: 99.9, nextResetTime: deadline },
+                                { type: 'CREDIT_LIMIT', unit: 3, percentage: 110 }
+                            ],
+                            boosterRemainingQuota: 35,
+                            boosterOrders: [{ totalQuota: 42, remainingQuota: 35, expiresAtMs: deadline }]
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '0.1% (0%) 35 credits');
+        const sections = providerModel.querySelector('.request-balance-section');
+        const tables = sections?.children.filter(child => child.tagName === 'table');
+        assert.deepEqual(
+            tables?.[0]
+                .querySelector('tbody')
+                ?.children.map(row => row.children.slice(2).map(cell => cell.textContent)),
+            [
+                ['0.1%', '12-31 22:51'],
+                ['0%', '-']
+            ]
+        );
+        assert.deepEqual(
+            tables?.[1].querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
+            ['1', '42', '35', '12-31 22:51']
+        );
+    });
+
     const fixtures: Array<{
         name: string;
         language?: string;

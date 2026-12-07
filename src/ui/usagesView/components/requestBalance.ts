@@ -14,6 +14,12 @@ import {
     buildStepFunLimitsTable,
     buildStepFunSummary
 } from '../../../quota/parsers/stepfunDisplay';
+import {
+    buildZhipuBoosterOrdersTable,
+    buildZhipuDetails,
+    buildZhipuLimitsTable,
+    buildZhipuSummary
+} from '../../../quota/parsers/zhipuDisplay';
 import { createElement } from '../../utils';
 import { t as translateCurrent } from '../utils';
 
@@ -490,37 +496,19 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
             break;
         }
         case 'zhipu': {
-            const { limits, account } = snapshot.data;
-            const tokens = limits.filter(limit => limit.type === 'TOKENS_LIMIT');
-            const weekly = tokens.find(limit => limit.unit === 6);
-            const hourly = tokens.find(limit => limit.unit === 3);
-            const remaining = (percentage: number) => `${100 - (percentage ?? 0)}%`;
-            section.text =
-                weekly && hourly ? `${remaining(weekly.percentage)} (${remaining(hourly.percentage)})`
-                : tokens.length ? remaining((weekly ?? hourly ?? tokens[0]).percentage)
-                : '';
-            if (account && (account.balance >= 0 || !limits.length)) {
-                section.text = [section.text, `\u00a5${account.balance.toFixed(2)}`].filter(Boolean).join(' ');
-            }
+            const { limits, boosterOrders, account } = snapshot.data;
+            const timeZone = document.documentElement.dataset?.hostTimeZone;
+            const formatDate = (timestamp: number) => dateText(timestamp, '-', { timeZone });
+            section.text = buildZhipuSummary(snapshot.data, translate, 'usage');
+            section.details = buildZhipuDetails(snapshot.data, translate);
             if (limits.length) {
                 section.tables.push({
-                    columns: [
-                        translate('Window', '限频类型'),
-                        translate('Quota', '上限值'),
-                        translate('Remaining', '剩余量'),
-                        translate('Reset Time', '重置时间')
-                    ],
-                    rows: limits.map(limit => [
-                        limit.type === 'TIME_LIMIT' ? translate('MCP Monthly', 'MCP每月')
-                        : limit.unit === 3 ? translate('Every 5 Hours', '每 5 小时')
-                        : limit.unit === 6 ? translate('Weekly quota', '每周限额')
-                        : translate('Quota', '限额'),
-                        limit.type === 'TIME_LIMIT' ? String(limit.usage ?? '-') : '-',
-                        limit.type === 'TIME_LIMIT' ? String(limit.remaining ?? '-') : remaining(limit.percentage),
-                        limit.nextResetTime ? dateText(limit.nextResetTime, '-') : '-'
-                    ]),
+                    ...buildZhipuLimitsTable(limits, translate, formatDate),
                     align: ['left', 'right', 'right', 'right']
                 });
+            }
+            if (boosterOrders?.length) {
+                section.tables.push(buildZhipuBoosterOrdersTable(boosterOrders, translate, formatDate));
             }
             if (
                 account &&
