@@ -2,6 +2,34 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.11] - 2026-12-08
+
+### 新增
+
+- **智谱加油包额度查询**：国内站 Coding Plan 新增加油包查询。状态栏在 5 小时或周限额耗尽时，于括号内显示已生效且未到期的加油包剩余积分（含待接续使用的包），没有可用积分时仍显示 `0%`；悬停与配置面板列出正在扣减的加油包（序号、名称、可用积分、过期时间）。状态栏随加油包到期重绘并触发刷新，历史用量保留查询时的额度，时间按宿主时区显示；某轮查询失败时按无套餐或无数据处理，下一次查询成功后恢复。
+
+### 修复
+
+- **智谱百分比显示**：剩余百分比收敛到 0–100% 并去除浮点长尾。
+
+### 变更
+
+- **智谱余额显示**：有套餐且余额低于 ¥0.01 时摘要不显示余额；确认无套餐时只显示账户余额，余额查询失败显示 `-`，不以加油包积分代替。
+
+---
+
+### Added
+
+- **Zhipu booster pack quota queries**: Coding Plan on the China site now queries booster packs. When the five-hour or weekly quota is exhausted, the status bar shows remaining credits from active, unexpired packs in parentheses, including packs awaiting their turn, and still shows `0%` when no credits are available. The tooltip and config panel list the packs currently being consumed, with row number, name, available credits, and expiry. The status bar redraws as booster packs expire and triggers a refresh, while usage history keeps the values captured at query time and renders times in the host time zone; a round with failed queries is treated as no plan or no data and recovers on the next successful query.
+
+### Fixed
+
+- **Zhipu percentage display**: Remaining percentages are clamped to 0–100% and stripped of floating-point tails.
+
+### Changed
+
+- **Zhipu balance display**: With a plan, the summary hides balances below ¥0.01. When the plan query confirms there is no plan, only the account balance is shown, or `-` if the balance query fails, without substituting booster credits.
+
 ## [0.29.10] - 2026-12-04
 
 ### 修复

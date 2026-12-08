@@ -6,7 +6,7 @@
     "models": [
         {
             "id": "MiniMax-M4-Token-Plan",
-            "name": "MiniMax-M4 (M Plan)",
+            "name": "MiniMax-M4 (MPlan)",
             "model": "MiniMax-M4",
             "sdkMode": "anthropic",
             "baseUrl": "https://api.minimaxi.com/anthropic",
@@ -24,7 +24,7 @@
         },
         {
             "id": "MiniMax-M3.1-Flash-Token-Plan",
-            "name": "MiniMax-M3.1-Flash (M Plan)",
+            "name": "MiniMax-M3.1-Flash (MPlan)",
             "model": "MiniMax-M3.1-Flash",
             "sdkMode": "anthropic",
             "baseUrl": "https://api.minimaxi.com/anthropic",
