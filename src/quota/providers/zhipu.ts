@@ -54,6 +54,7 @@ interface ZhipuBoosterOrdersResponse {
     code: number;
     msg: string;
     data?: Array<{
+        productName?: string | null;
         inUse?: boolean | null;
         usedQuota?: number | string | null;
         totalQuota?: number | string | null;
@@ -81,6 +82,15 @@ function parseZhipuBoosterExpiry(value: unknown): number | undefined {
         : typeof value === 'string' && value.trim() ? Date.parse(value.trim())
         : NaN;
     return Number.isFinite(expiresAtMs) ? expiresAtMs : undefined;
+}
+
+/** 加油包名称并入单行，避免换行破坏悬停表格。 */
+function normalizeBoosterName(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+    const name = value.replace(/\s+/g, ' ').trim();
+    return name || undefined;
 }
 
 const formatZhipuDate = (timestamp: number) => formatQuotaDateForSlot('zhipu', new Date(timestamp));
@@ -271,11 +281,12 @@ class ZhipuBoosterOrdersProvider extends QuotaProviderBase<ZhipuBoosterUsage> {
                     Math.max(0, quota - usedQuota)
                 :   undefined;
             const expiresAtMs = parseZhipuBoosterExpiry(raw?.expireTime);
+            const productName = normalizeBoosterName(raw?.productName);
             if (remainingQuota !== undefined) {
                 boosterBalances.push({ remainingQuota, expiresAtMs });
             }
             if (raw?.inUse === true && (quota !== undefined || expiresAtMs !== undefined)) {
-                boosterOrders.push({ totalQuota: quota, remainingQuota, expiresAtMs });
+                boosterOrders.push({ productName, totalQuota: quota, remainingQuota, expiresAtMs });
             }
         }
         if (parsedResponse.data.length && !boosterOrders.length && !boosterBalances.length) {
@@ -305,13 +316,9 @@ export function formatZhipuUsage(data: ZhipuUsageSnapshot, lastUpdated: string):
         tables.push(balanceTable);
     }
 
-    const showsBoosterUsage =
-        data.planQueryFailed === true &&
-        ((data.boosterRemainingQuota ?? 0) > 0 ||
-            (!data.account && ((data.boosterOrders?.length ?? 0) > 0 || data.boosterRemainingQuota !== undefined)));
     const details = buildZhipuDetails(data, t);
     return {
-        metricType: data.limits.length > 0 || showsBoosterUsage ? 'usage' : 'balance',
+        metricType: data.limits.length > 0 ? 'usage' : 'balance',
         summary: buildZhipuUsageSummary(data),
         tables,
         ...(details.length ? { details } : {}),
@@ -355,9 +362,7 @@ export async function fetchZhipuUsage(apiKey: string, site: string | undefined):
     return {
         limits,
         ...booster,
-        account,
-        ...(limitsResult.status === 'rejected' ? { planQueryFailed: true } : {}),
-        ...(boosterOrdersResult.status === 'rejected' ? { boosterQueryFailed: true } : {})
+        account
     };
 }
 

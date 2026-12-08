@@ -914,7 +914,14 @@ test('request records render output duration and average speed in static and tot
                         data: {
                             limits: [],
                             account: { balance: 0 },
-                            boosterOrders: [{ totalQuota: 42, remainingQuota: 35, expireTime: '01-31 10:00' }]
+                            boosterOrders: [
+                                {
+                                    productName: '10k 积分加油包',
+                                    totalQuota: 42,
+                                    remainingQuota: 35,
+                                    expireTime: '01-31 10:00'
+                                }
+                            ]
                         }
                     }
                 ]
@@ -922,18 +929,18 @@ test('request records render output duration and average speed in static and tot
         });
         assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '¥0.00');
         const table = providerModel.querySelector('.request-balance-tooltip')?.querySelector('table');
-        assert.equal(table?.querySelector('caption')?.textContent, '加油包列表');
+        assert.equal(table?.querySelector('caption'), null);
         assert.deepEqual(
             table?.querySelector('thead')?.firstChild?.children.map(cell => cell.textContent),
-            ['#', '总额度', '剩余量', '过期时间']
+            ['#', '加油包名称', '可用积分', '过期时间']
         );
         assert.deepEqual(
             table?.querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
-            ['1', '42', '35', '01-31 10:00']
+            ['1', '10k 积分加油包', '35.0', '01-31 10:00']
         );
     });
 
-    await context.test('Zhipu history preserves usable queued credits after a plan query failure', subtest => {
+    await context.test('Zhipu without a plan keeps booster credits out of the summary', subtest => {
         const previousLanguage = documentStub.documentElement.lang;
         subtest.after(() => {
             documentStub.documentElement.lang = previousLanguage;
@@ -950,7 +957,6 @@ test('request records render output duration and average speed in static and tot
                         queriedAt,
                         data: {
                             limits: [],
-                            planQueryFailed: true,
                             boosterRemainingQuota: 35,
                             boosterOrders: [],
                             account: { balance: 0 }
@@ -959,57 +965,43 @@ test('request records render output duration and average speed in static and tot
                 ]
             }
         });
-        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '35 积分');
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '¥0.00');
         assert.equal(providerModel.querySelector('.request-balance-tooltip')?.querySelector('table'), null);
     });
 
-    await context.test(
-        'Zhipu history distinguishes unavailable balance and booster queries from zero usage',
-        subtest => {
-            const previousLanguage = documentStub.documentElement.lang;
-            subtest.after(() => {
-                documentStub.documentElement.lang = previousLanguage;
-            });
-            documentStub.documentElement.lang = 'en';
-            const withSnapshot = (data: Extract<RequestStatusSnapshot, { provider: 'zhipu' }>['data']) =>
-                render({
-                    balance: {
-                        queriedAt,
-                        entries: [],
-                        statusSnapshots: [{ version: 1, provider: 'zhipu', queriedAt, data }]
-                    }
-                }).providerModel;
-            const noPlan = withSnapshot({
-                limits: [],
-                boosterRemainingQuota: 35,
-                boosterOrders: [{ totalQuota: 42, remainingQuota: 35 }]
-            });
-            assert.equal(noPlan.querySelector('.request-balance-summary')?.textContent, '-');
-            assert.equal(noPlan.querySelector('.request-balance-detail')?.textContent, 'Account balance query failed');
-            assert.ok(noPlan.querySelector('.request-balance-tooltip')?.querySelector('table'));
+    await context.test('Zhipu history reports unavailable balance instead of zero usage', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'en';
+        const withSnapshot = (data: Extract<RequestStatusSnapshot, { provider: 'zhipu' }>['data']) =>
+            render({
+                balance: {
+                    queriedAt,
+                    entries: [],
+                    statusSnapshots: [{ version: 1, provider: 'zhipu', queriedAt, data }]
+                }
+            }).providerModel;
+        const noPlan = withSnapshot({
+            limits: [],
+            boosterRemainingQuota: 35,
+            boosterOrders: [{ totalQuota: 42, remainingQuota: 35 }]
+        });
+        assert.equal(noPlan.querySelector('.request-balance-summary')?.textContent, '-');
+        assert.equal(noPlan.querySelector('.request-balance-detail')?.textContent, 'Account balance query failed');
+        assert.ok(noPlan.querySelector('.request-balance-tooltip')?.querySelector('table'));
 
-            const withoutPacks = withSnapshot({
-                limits: [],
-                boosterOrders: []
-            });
-            assert.equal(withoutPacks.querySelector('.request-balance-summary')?.textContent, '-');
-            assert.equal(
-                withoutPacks.querySelector('.request-balance-detail')?.textContent,
-                'Account balance query failed'
-            );
-
-            const failedOrders = withSnapshot({
-                limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 100 }],
-                boosterQueryFailed: true,
-                account: { balance: 0 }
-            });
-            assert.equal(failedOrders.querySelector('.request-balance-summary')?.textContent, '0%');
-            assert.equal(
-                failedOrders.querySelector('.request-balance-detail')?.textContent,
-                'Booster pack query failed'
-            );
-        }
-    );
+        const withoutPacks = withSnapshot({
+            limits: [],
+            boosterOrders: []
+        });
+        assert.equal(withoutPacks.querySelector('.request-balance-summary')?.textContent, '-');
+        assert.equal(
+            withoutPacks.querySelector('.request-balance-detail')?.textContent,
+            'Account balance query failed'
+        );
+    });
 
     await context.test('Zhipu history keeps expired packs and formats both dates in the host timezone', subtest => {
         const { documentElement } = documentStub;
@@ -1042,7 +1034,14 @@ test('request records render output duration and average speed in static and tot
                                 { type: 'CREDIT_LIMIT', unit: 3, percentage: 110 }
                             ],
                             boosterRemainingQuota: 35,
-                            boosterOrders: [{ totalQuota: 42, remainingQuota: 35, expiresAtMs: deadline }]
+                            boosterOrders: [
+                                {
+                                    productName: '10k 积分加油包',
+                                    totalQuota: 42,
+                                    remainingQuota: 35,
+                                    expiresAtMs: deadline
+                                }
+                            ]
                         }
                     }
                 ]
@@ -1062,7 +1061,7 @@ test('request records render output duration and average speed in static and tot
         );
         assert.deepEqual(
             tables?.[1].querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
-            ['1', '42', '35', '12-31 22:51']
+            ['1', '10k 积分加油包', '35.0', '12-31 22:51']
         );
     });
 

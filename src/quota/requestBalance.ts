@@ -299,16 +299,15 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                             nextResetTime: optionalAmount(limit.nextResetTime)
                         };
                     }),
-                    ...(status.data.planQueryFailed === true ? { planQueryFailed: status.data.planQueryFailed } : {}),
-                    ...(status.data.boosterQueryFailed === true ?
-                        { boosterQueryFailed: status.data.boosterQueryFailed }
-                    :   {}),
                     ...(status.data.boosterRemainingQuota !== undefined ?
                         { boosterRemainingQuota: finiteAmount(status.data.boosterRemainingQuota) }
                     :   {}),
                     ...(status.data.boosterOrders ?
                         {
                             boosterOrders: status.data.boosterOrders.map(order => ({
+                                ...(order.productName !== undefined ?
+                                    { productName: statusText(order.productName) }
+                                :   {}),
                                 ...(order.totalQuota !== undefined ?
                                     { totalQuota: finiteAmount(order.totalQuota) }
                                 :   {}),

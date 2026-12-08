@@ -31,7 +31,7 @@ export const zhipuStatusAdapter: QuotaStatusAdapter<ZhipuStatusData> = {
     },
     summary: data => buildZhipuStatusSummary(data),
     details: data => buildZhipuDetails(data, t),
-    balance: data => (data.limits.length === 0 && !data.planQueryFailed ? data.account?.balance : undefined),
+    balance: data => (data.limits.length === 0 ? data.account?.balance : undefined),
     requestStatus: data => ({ provider: 'zhipu', data }),
     requestBalance: data =>
         data.account ?

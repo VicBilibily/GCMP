@@ -162,6 +162,10 @@ function formatNumber(value: number): string {
     return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
+function formatCredit(value: number): string {
+    return value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
 test('combines domestic quota and balance with only the in-use booster packs', async () => {
     const { fetchZhipuUsage, queryZhipuQuota, buildZhipuStatusSummary } = await loadZhipu();
     requests.length = 0;
@@ -181,6 +185,7 @@ test('combines domestic quota and balance with only the in-use booster packs', a
     const snapshot = await fetchZhipuUsage('fixture-key', undefined);
     assert.deepEqual(snapshot.boosterOrders, [
         {
+            productName: '30k 积分加油包',
             totalQuota: 30000,
             remainingQuota: 25650,
             expiresAtMs: new Date(2027, 0, 31, 10).getTime()
@@ -205,10 +210,10 @@ test('combines domestic quota and balance with only the in-use booster packs', a
     assert.equal(result.summary, `65% (88%) ${formatNumber(39650)} credits \u00a5${ACCOUNT.data.balance.toFixed(2)}`);
     assert.deepEqual(
         result.tables?.map(table => table.title),
-        [undefined, 'Booster Packs', undefined]
+        [undefined, undefined, undefined]
     );
-    assert.deepEqual(result.tables?.[1].columns, ['#', 'Total', 'Remaining', 'Expiry Time']);
-    assert.deepEqual(result.tables?.[1].rows, [['1', formatNumber(30000), formatNumber(25650), '01-31 10:00']]);
+    assert.deepEqual(result.tables?.[1].columns, ['#', 'Pack', 'Available Credits', 'Expiry Time']);
+    assert.deepEqual(result.tables?.[1].rows, [['1', '30k 积分加油包', formatCredit(25650), '01-31 10:00']]);
     assert.equal(buildZhipuStatusSummary(snapshot), `65% (88%) \u00a5${ACCOUNT.data.balance.toFixed(2)}`);
 });
 
@@ -228,8 +233,20 @@ test('lists multiple in-use booster packs with numeric strings and timestamps', 
             msg: '操作成功',
             success: true,
             data: [
-                { inUse: true, usedQuota: '4350.000000', totalQuota: '30000', expireTime: januaryExpiry },
-                { inUse: true, usedQuota: '1000', totalQuota: '10000', expireTime: String(februaryExpiry) }
+                {
+                    productName: '30k 积分加油包',
+                    inUse: true,
+                    usedQuota: '4350.000000',
+                    totalQuota: '30000',
+                    expireTime: januaryExpiry
+                },
+                {
+                    productName: ' 10k\n积分加油包 ',
+                    inUse: true,
+                    usedQuota: '1000',
+                    totalQuota: '10000',
+                    expireTime: String(februaryExpiry)
+                }
             ]
         });
     };
@@ -237,8 +254,8 @@ test('lists multiple in-use booster packs with numeric strings and timestamps', 
     const snapshot = await fetchZhipuUsage('fixture-key', undefined);
     assert.equal(snapshot.boosterOrders?.length, 2);
     assert.deepEqual(buildZhipuBoosterOrdersTable(snapshot.boosterOrders!).rows, [
-        ['1', formatNumber(30000), formatNumber(25650), '01-31 10:00'],
-        ['2', formatNumber(10000), formatNumber(9000), '02-28 10:00']
+        ['1', '30k 积分加油包', formatCredit(25650), '01-31 10:00'],
+        ['2', '10k 积分加油包', formatCredit(9000), '02-28 10:00']
     ]);
 });
 
@@ -403,10 +420,11 @@ test('confirmed no plan never substitutes retained booster credits for the accou
         assert.equal(result.metricType, 'balance');
         assert.equal(result.summary, summary);
         assert.deepEqual(result.details ?? [], details);
-        assert.deepEqual(
-            result.tables?.map(table => table.title),
-            withPacks ? ['Booster Packs'] : []
-        );
+        if (withPacks) {
+            assert.deepEqual(result.tables?.[0].columns, ['#', 'Pack', 'Available Credits', 'Expiry Time']);
+        } else {
+            assert.deepEqual(result.tables, []);
+        }
     }
 });
 
@@ -423,11 +441,15 @@ test('keeps in-use booster packs when subscription and account queries fail', as
     assert.equal(snapshot.boosterOrders?.length, 1);
 
     const result = await queryZhipuQuota('fixture-key', undefined, 'now');
-    assert.equal(result.metricType, 'usage');
-    assert.equal(result.summary, `${formatNumber(39650)} credits`);
-    assert.equal(buildZhipuStatusSummary(snapshot), formatNumber(39650));
+    assert.equal(result.metricType, 'balance');
+    assert.equal(result.summary, '-');
+    assert.deepEqual(result.details, ['Account balance query failed']);
+    assert.equal(buildZhipuStatusSummary(snapshot), '-');
     assert.equal(result.tables?.length, 1);
-    assert.equal(result.tables?.[0].title, 'Booster Packs');
+    assert.deepEqual(
+        result.tables?.[0].rows.map(row => row[1]),
+        ['30k 积分加油包']
+    );
 });
 
 test('includes valid queued packs in exhausted windows without adding them to the status table', async () => {
@@ -457,7 +479,7 @@ test('includes valid queued packs in exhausted windows without adding them to th
     assert.equal(zhipuStatusAdapter.tables(queued).length, 1);
 });
 
-test('keeps booster credits visible when the plan request fails and the account balance is zero', async () => {
+test('treats a failed plan query as no plan and shows only the balance until it recovers', async () => {
     const { queryZhipuQuota, zhipuStatusAdapter } = await loadZhipu();
     for (const planError of [
         () => Response.json({ code: 503, msg: 'Service unavailable', success: false }, { status: 503 }),
@@ -474,12 +496,28 @@ test('keeps booster credits visible when the plan request fails and the account 
             return Response.json(BOOSTER_ORDERS_RESPONSE);
         };
         const data = await zhipuStatusAdapter.query('fixture-key');
-        assert.equal(zhipuStatusAdapter.summary(data), formatNumber(39650));
-        assert.equal(zhipuStatusAdapter.balance?.(data), undefined);
+        assert.equal(zhipuStatusAdapter.summary(data), '\u00a50.00');
+        assert.equal(zhipuStatusAdapter.balance?.(data), 0);
         const result = await queryZhipuQuota('fixture-key', undefined, 'now');
-        assert.equal(result.metricType, 'usage');
-        assert.equal(result.summary, `${formatNumber(39650)} credits`);
+        assert.equal(result.metricType, 'balance');
+        assert.equal(result.summary, '\u00a50.00');
+        assert.deepEqual(
+            result.tables?.[0].rows.map(row => row[1]),
+            ['30k 积分加油包']
+        );
     }
+
+    respond = url => {
+        if (url.endsWith('/quota/limit')) {
+            return Response.json(LIMITS);
+        }
+        if (url.endsWith('/query-customer-account-report')) {
+            return Response.json({ ...ACCOUNT, data: { balance: 0 } });
+        }
+        return Response.json(BOOSTER_ORDERS_RESPONSE);
+    };
+    const recovered = await zhipuStatusAdapter.query('fixture-key');
+    assert.equal(zhipuStatusAdapter.summary(recovered), '65% (88%)');
 });
 
 test('uses the credit plan windows and ignores unavailable token and auxiliary rows', async () => {
@@ -546,7 +584,7 @@ test('excludes expired packs from live quota, refreshes at every expiry and keep
     assert.equal(zhipuStatusAdapter.summary(snapshot), '0% (12)');
     assert.deepEqual(
         zhipuStatusAdapter.tables(snapshot)[1]?.rows.map(row => row[2]),
-        ['2']
+        [formatCredit(2)]
     );
     const hints = zhipuStatusAdapter.refreshHints?.(snapshot, capturedAt) ?? [];
     assert.deepEqual(
@@ -581,7 +619,7 @@ test('redraws the cached status and tooltip after a booster expires even when re
     context.mock.timers.enable({ apis: ['setInterval'] });
     const data: ZhipuStatusData = {
         limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 100 }],
-        boosterOrders: [{ totalQuota: 10, remainingQuota: 5, expiresAtMs }],
+        boosterOrders: [{ productName: '10k 积分加油包', totalQuota: 10, remainingQuota: 5, expiresAtMs }],
         boosterRemainingQuota: 12,
         boosterBalances: [
             { remainingQuota: 5, expiresAtMs },
@@ -646,13 +684,15 @@ test('redraws the cached status and tooltip after a booster expires even when re
     try {
         await bar.run();
         assert.equal(bar.view.text, '$(info) 0% (12)');
-        assert.match(bar.view.tooltip, /Booster Packs/);
+        assert.match(bar.view.tooltip, /10k 积分加油包/);
+        assert.match(bar.view.tooltip, /Available Credits/);
         assert.equal(bar.canRefresh, false);
 
         now = expiresAtMs;
         context.mock.timers.tick(10_000);
         assert.equal(bar.view.text, '$(info) 0% (7)');
-        assert.doesNotMatch(bar.view.tooltip, /Booster Packs/);
+        assert.doesNotMatch(bar.view.tooltip, /10k 积分加油包/);
+        assert.doesNotMatch(bar.view.tooltip, /Available Credits/);
         assert.equal(queries, 1, 'local redraw must not issue a request');
         assert.equal(bar.canRefresh, true);
 
@@ -661,7 +701,8 @@ test('redraws the cached status and tooltip after a booster expires even when re
         now = queuedExpiry;
         context.mock.timers.tick(10_000);
         assert.equal(bar.view.text, '$(info) 0%');
-        assert.doesNotMatch(bar.view.tooltip, /Booster Packs/);
+        assert.doesNotMatch(bar.view.tooltip, /10k 积分加油包/);
+        assert.doesNotMatch(bar.view.tooltip, /Available Credits/);
         assert.equal(queries, 2);
         assert.equal(data.boosterRemainingQuota, 12, 'redrawing must not rewrite the captured balance');
     } finally {
@@ -669,16 +710,16 @@ test('redraws the cached status and tooltip after a booster expires even when re
     }
 });
 
-test('reports failed booster queries in details without lengthening a depleted status summary', async () => {
+test('treats failed booster queries as absent data until the next success', async () => {
     const { queryZhipuQuota, zhipuStatusAdapter } = await loadZhipu();
-    for (const [boosterResponse, failed] of [
-        [() => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: [] }), false],
-        [() => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: null }), false],
-        [() => Response.json({ code: 200, success: true }), true],
-        [() => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: [null, {}] }), true],
-        [() => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: {} }), true],
-        [() => Response.json({ code: 503, success: false }, { status: 503 }), true]
-    ] as const) {
+    for (const boosterResponse of [
+        () => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: [] }),
+        () => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: null }),
+        () => Response.json({ code: 200, success: true }),
+        () => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: [null, {}] }),
+        () => Response.json({ ...BOOSTER_ORDERS_RESPONSE, data: {} }),
+        () => new Response('{}', { status: 503 })
+    ]) {
         respond = url => {
             if (url.endsWith('/quota/limit')) {
                 return Response.json({ ...LIMITS, data: { limits: [{ ...LIMITS.data.limits[0], percentage: 100 }] } });
@@ -690,12 +731,24 @@ test('reports failed booster queries in details without lengthening a depleted s
         };
         const snapshot = await zhipuStatusAdapter.query('fixture-key');
         const panel = await queryZhipuQuota('fixture-key', undefined, 'now');
-        const details = failed ? ['Booster pack query failed'] : [];
         assert.equal(zhipuStatusAdapter.summary(snapshot), '0%');
-        assert.deepEqual(zhipuStatusAdapter.details?.(snapshot), details);
-        assert.deepEqual(panel.details ?? [], details);
+        assert.deepEqual(zhipuStatusAdapter.details?.(snapshot), []);
+        assert.deepEqual(panel.details ?? [], []);
         assert.equal(zhipuStatusAdapter.tables(snapshot).length, 1);
     }
+
+    respond = url => {
+        if (url.endsWith('/quota/limit')) {
+            return Response.json({ ...LIMITS, data: { limits: [{ ...LIMITS.data.limits[0], percentage: 100 }] } });
+        }
+        if (url.endsWith('/query-customer-account-report')) {
+            return Response.json({ ...ACCOUNT, data: { balance: 0 } });
+        }
+        return Response.json(BOOSTER_ORDERS_RESPONSE);
+    };
+    const recovered = await zhipuStatusAdapter.query('fixture-key');
+    assert.equal(zhipuStatusAdapter.summary(recovered), `0% (${formatNumber(39650)})`);
+    assert.equal(zhipuStatusAdapter.tables(recovered).length, 2);
 });
 
 test('keeps fractional and overused quota consistent in summaries and detail tables', async () => {
@@ -772,7 +825,7 @@ test('cancels slow booster orders without waiting for the default quota deadline
     );
     assert.equal(snapshot.account?.balance, ACCOUNT.data.balance);
     assert.equal(snapshot.boosterOrders, undefined);
-    assert.equal(snapshot.boosterQueryFailed, true);
+    assert.equal(snapshot.boosterRemainingQuota, undefined);
 });
 
 test('does not round positive booster credits to zero or print invalid expiry text', async () => {
@@ -799,9 +852,8 @@ test('does not round positive booster credits to zero or print invalid expiry te
         });
     };
     const snapshot = await fetchZhipuUsage('fixture-key', undefined);
-    const minimum = `<${formatNumber(0.01)}`;
-    assert.equal(buildZhipuStatusSummary(snapshot), `0% (${minimum})`);
+    assert.equal(buildZhipuStatusSummary(snapshot), `0% (<${formatNumber(0.01)})`);
     assert.deepEqual(buildZhipuBoosterOrdersTable(snapshot.boosterOrders!).rows, [
-        ['1', formatNumber(30000), minimum, '-']
+        ['1', 'Booster pack', `<${formatCredit(0.1)}`, '-']
     ]);
 });

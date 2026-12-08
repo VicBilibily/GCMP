@@ -20,6 +20,8 @@ export interface ZhipuAccountBalance {
 }
 
 export interface ZhipuBoosterOrder {
+    /** 加油包商品名称，旧快照可能缺少。 */
+    productName?: string;
     totalQuota?: number;
     remainingQuota?: number;
     expiresAtMs?: number;
@@ -29,9 +31,6 @@ export interface ZhipuBoosterOrder {
 
 export interface ZhipuUsageSnapshot {
     limits: ZhipuLimit[];
-    /** 查询失败不等同于确认没有套餐。 */
-    planQueryFailed?: true;
-    boosterQueryFailed?: true;
     boosterOrders?: ZhipuBoosterOrder[];
     /** 查询时全部未到期包的剩余额度，包含尚未开始扣减的包。 */
     boosterRemainingQuota?: number;
@@ -89,6 +88,15 @@ function formatCredits(value: number): string {
         :   value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
+/** 表格内剩余积分固定一位小数；极小正值避免显示成 0.0。 */
+function formatCreditAmount(value: number): string {
+    const options: Intl.NumberFormatOptions = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    const rounded = Number(value.toFixed(1));
+    return rounded === 0 && value > 0 ?
+            `<${(0.1).toLocaleString(undefined, options)}`
+        :   rounded.toLocaleString(undefined, options);
+}
+
 /** 旧快照没有总额，只能按已保存的在用列表回退。 */
 function getZhipuBoosterRemaining(data: ZhipuUsageSnapshot): number | undefined {
     if (data.boosterRemainingQuota !== undefined) {
@@ -138,16 +146,16 @@ function buildPlanSummary(limits: ZhipuLimit[], compact: boolean, boosterCredits
 
 /** 状态栏采用紧凑摘要；面板和历史记录采用带积分单位的摘要。 */
 export function buildZhipuSummary(data: ZhipuUsageSnapshot, translate: Translate, mode: 'status' | 'usage'): string {
-    const { limits, account, planQueryFailed } = data;
+    const { limits, account } = data;
     const balance = account?.balance;
     const hasBalance = balance !== undefined && Number.isFinite(balance);
-    if (!limits.length && !planQueryFailed) {
+    if (!limits.length) {
         return hasBalance ? `¥${balance.toFixed(2)}` : '-';
     }
 
     const boosterRemaining = getZhipuBoosterRemaining(data);
     const hasUsableBooster = (boosterRemaining ?? 0) > 0;
-    const showBalance = hasBalance && (balance >= 0.01 || (planQueryFailed && !hasUsableBooster));
+    const showBalance = hasBalance && balance >= 0.01;
     const balanceText = showBalance ? `¥${balance.toFixed(2)}` : '';
     const credits = boosterRemaining !== undefined ? formatCredits(boosterRemaining) : undefined;
     const availableCredits = hasUsableBooster ? credits : undefined;
@@ -161,11 +169,8 @@ export function buildZhipuSummary(data: ZhipuUsageSnapshot, translate: Translate
 
 export function buildZhipuDetails(data: ZhipuUsageSnapshot, translate: Translate): string[] {
     const details: string[] = [];
-    if (!data.limits.length && !data.planQueryFailed && !data.account) {
+    if (!data.limits.length && !data.account) {
         details.push(translate('Account balance query failed', '账户余额查询失败'));
-    }
-    if (data.boosterQueryFailed) {
-        details.push(translate('Booster pack query failed', '加油包查询失败'));
     }
     return details;
 }
@@ -204,19 +209,18 @@ export function buildZhipuBoosterOrdersTable(
     formatDate: FormatDate
 ): QuotaTable {
     return {
-        title: translate('Booster Packs', '加油包列表'),
         columns: [
             '#',
-            translate('Total', '总额度'),
-            translate('Remaining', '剩余量'),
+            translate('Pack', '加油包名称'),
+            translate('Available Credits', '可用积分'),
             translate('Expiry Time', '过期时间')
         ],
         rows: orders.map((order, index) => [
             String(index + 1),
-            order.totalQuota !== undefined ? formatCredits(order.totalQuota) : '-',
-            order.remainingQuota !== undefined ? formatCredits(order.remainingQuota) : '-',
+            order.productName ?? translate('Booster pack', '加油包'),
+            order.remainingQuota !== undefined ? formatCreditAmount(order.remainingQuota) : '-',
             formatDateCell(order.expiresAtMs, formatDate) ?? order.expireTime ?? '-'
         ]),
-        align: ['center', 'right', 'right', 'center']
+        align: ['center', 'left', 'right', 'center']
     };
 }
