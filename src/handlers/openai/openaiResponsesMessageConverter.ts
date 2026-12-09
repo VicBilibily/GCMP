@@ -4,7 +4,7 @@ import OpenAI from 'openai';
 import type { ModelConfig } from '../../types/sharedTypes';
 import { Logger } from '../../utils/runtime/logger';
 import { sanitizeToolSchema } from '../../utils/text/schemaSanitizer';
-import { decodeStatefulMarker } from '../stateful/statefulMarker';
+import { decodeStatefulMarker, getReplayableToolCalls } from '../stateful/statefulMarker';
 import { REASONING_PLACEHOLDER_TEXT } from '../reasoningPlaceholder';
 import { GCMP_SYSTEM_MESSAGE_NAME, isStatefulMarkerMimeType } from '../types';
 import { isImageMimeCategory, type openAIImages } from './shared/images';
@@ -296,6 +296,27 @@ export class OpenAIResponsesMessageConverter {
                         status: 'completed' as const
                     } as unknown as ResponseFunctionToolCall);
                     pendingToolCallIds.add(toolCall.id);
+                }
+
+                // stateful 增量历史只带 marker + tool output，assistant 的 function_call 被剥离；
+                // 从 marker 重建，否则端点会报 "No tool call found for tool output with call_id ..."。
+                const emittedCallIds = new Set(toolCalls.map(call => call.id));
+                for (const call of getReplayableToolCalls(message.content, {
+                    provider: currentOrigin.provider,
+                    sdkMode: 'openai-responses'
+                })) {
+                    if (emittedCallIds.has(call.id)) {
+                        continue;
+                    }
+                    emittedCallIds.add(call.id);
+                    out.push({
+                        type: 'function_call' as const,
+                        call_id: call.id,
+                        name: call.name,
+                        arguments: call.argumentsJson,
+                        status: 'completed' as const
+                    } as unknown as ResponseFunctionToolCall);
+                    pendingToolCallIds.add(call.id);
                 }
             }
 

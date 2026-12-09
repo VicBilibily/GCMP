@@ -987,3 +987,101 @@ test('非严格回显端点仍回传 encrypted_content', async () => {
         { type: 'reasoning', summary: [], encrypted_content: 'cipher-text', id: 'rs_1' }
     ]);
 });
+
+test('Responses 从 marker 重建被 stateful 增量剥离的 function_call，孤立 tool output 不再出现', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    createMarkerPart({
+                        provider: 'deepseek',
+                        modelId: 'deepseek-flash',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: 'response-1',
+                        toolCalls: [
+                            {
+                                id: 'call_00_probe',
+                                name: 'powershell',
+                                argumentsJson: '{"command":"Get-Date"}'
+                            }
+                        ]
+                    })
+                ]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'call_00_probe', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+            }
+        ] as never,
+        { id: 'deepseek-flash', model: 'deepseek-flash', provider: 'deepseek' } as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' }
+    );
+
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call'),
+        [
+            {
+                type: 'function_call',
+                call_id: 'call_00_probe',
+                name: 'powershell',
+                arguments: '{"command":"Get-Date"}',
+                status: 'completed'
+            }
+        ]
+    );
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call_output'),
+        [{ type: 'function_call_output', call_id: 'call_00_probe', output: 'ok', status: 'completed' }]
+    );
+});
+
+test('Responses marker 工具调用不与完整回放的 function_call 重复', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+    const toolCall = { callId: 'call_00_replay', name: 'powershell', input: { command: 'Get-Date' } };
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    toolCall,
+                    createMarkerPart({
+                        provider: 'deepseek',
+                        modelId: 'deepseek-flash',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: 'response-1',
+                        toolCalls: [
+                            {
+                                id: 'call_00_replay',
+                                name: 'powershell',
+                                argumentsJson: '{"command":"Get-Date"}'
+                            }
+                        ]
+                    })
+                ]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'call_00_replay', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+            }
+        ] as never,
+        { id: 'deepseek-flash', model: 'deepseek-flash', provider: 'deepseek' } as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' }
+    );
+
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call').map(item => item.call_id),
+        ['call_00_replay']
+    );
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call_output').map(item => item.call_id),
+        ['call_00_replay']
+    );
+});

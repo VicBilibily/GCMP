@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { IMAGE_UNAVAILABLE_PLACEHOLDER, UNSUPPORTED_IMAGE_PLACEHOLDER } from '../../imagePlaceholder';
+import { CustomDataPartMimeTypes } from '../../types';
 
 const require = createRequire(import.meta.url);
 const NodeModule = require('node:module') as {
@@ -578,4 +579,55 @@ test('Chat 空工具图片明确说明无法投递且不产生图片消息', asy
         { capabilities: { imageInput: true } } as never
     );
     assert.deepEqual(result, [{ role: 'tool', tool_call_id: 'view-empty', content: UNSUPPORTED_IMAGE_PLACEHOLDER }]);
+});
+
+function encodeMarkerForTest(modelId: string, marker: Record<string, unknown>): Uint8Array {
+    return new TextEncoder().encode(
+        `${modelId}\\json:${Buffer.from(JSON.stringify(marker), 'utf-8').toString('base64url')}`
+    );
+}
+
+test('Chat 从 marker 重建被 stateful 增量剥离的 tool_calls，避免孤立 tool 消息', async () => {
+    const { OpenAIChatMessageConverter } = await getConverterModule();
+    const converter = new OpenAIChatMessageConverter({ provider: 'moonshot' } as never);
+    const marker = new MockDataPart(
+        encodeMarkerForTest('kimi-k3', {
+            extension: 'vicanent.gcmp',
+            provider: 'moonshot',
+            modelId: 'kimi-k3',
+            sdkMode: 'openai',
+            sessionId: 'session-1',
+            responseId: 'response-1',
+            toolCalls: [{ id: 'call_probe_1', name: 'powershell', argumentsJson: '{"command":"Get-Date"}' }]
+        }),
+        CustomDataPartMimeTypes.StatefulMarker
+    );
+
+    const result = converter.convertMessagesToOpenAI([
+        { role: vscodeMock.LanguageModelChatMessageRole.Assistant, content: [marker] },
+        {
+            role: vscodeMock.LanguageModelChatMessageRole.User,
+            content: [new MockToolResultPart('call_probe_1', 'ok')]
+        }
+    ] as never);
+
+    assert.deepEqual(
+        result.filter(message => message.role === 'assistant'),
+        [
+            {
+                role: 'assistant',
+                content: null,
+                tool_calls: [
+                    {
+                        id: 'call_probe_1',
+                        type: 'function',
+                        function: { name: 'powershell', arguments: '{"command":"Get-Date"}' }
+                    }
+                ]
+            }
+        ]
+    );
+    assert.deepEqual(result.filter(message => message.role === 'tool'), [
+        { role: 'tool', tool_call_id: 'call_probe_1', content: 'ok' }
+    ]);
 });

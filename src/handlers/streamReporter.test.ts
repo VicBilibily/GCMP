@@ -116,6 +116,31 @@ test('无上游 response ID 的成功响应仍输出可恢复 marker', async () 
     assert.equal(decoded?.marker.responseId, '');
 });
 
+test('StatefulMarker 记录本轮工具调用，供 stateful 增量历史重建', async () => {
+    const { StreamReporter } = await getStreamReporterModule();
+    const parts: unknown[] = [];
+    const reporter = new StreamReporter({
+        modelName: 'test',
+        modelId: 'gcmp.slot:::test',
+        provider: 'slot',
+        sdkMode: 'anthropic',
+        sessionId: 'session-with-tools',
+        progress: { report: part => parts.push(part) }
+    });
+    reporter.reportToolCall('call_1', 'powershell', { command: 'Get-Date' });
+    reporter.reportToolCall('call_1', 'powershell', { command: 'Get-Location' });
+    reporter.flushAll('tool_use');
+    const markerPart = parts.find(part => (part as { mimeType?: string }).mimeType === 'stateful_marker') as {
+        data: Uint8Array;
+    };
+    assert.ok(markerPart);
+    const decoded = decodeGCMPStatefulMarkerPayload(markerPart.data);
+    assert.deepEqual(decoded?.marker.toolCalls, [
+        { id: 'call_1', name: 'powershell', argumentsJson: '{"command":"Get-Date"}' },
+        { id: 'call_1__gcmpDup2', name: 'powershell', argumentsJson: '{"command":"Get-Location"}' }
+    ]);
+});
+
 test('reportEncryptedThinking：仅思考内容也应被视为有内容', async () => {
     const { StreamReporter } = await getStreamReporterModule();
     const reporter = new StreamReporter({
