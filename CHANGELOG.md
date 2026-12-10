@@ -2,6 +2,20 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.12] - 2026-12-10
+
+### 修复
+
+- **子代理工具调用重建**：子代理在宿主剥离历史的嵌套会话中，从第二轮起仅收到 StatefulMarker 占位 assistant 与新工具结果，此前转换出的请求缺少与结果配对的工具调用，导致 MiniMax M4（`tool id not found (2013)`）、DeepSeek（`No tool call found for tool output`）等端点整轮 400。现在 Anthropic、Responses 与 Chat Completions 转换器按 marker 中的调用记录补齐缺失的 `tool_use` / `function_call` / `tool_calls`，恢复的调用并入统一去重与 ID 重映射，Chat 通道确保并行工具结果全部回传后再发送图片与普通消息，并保持 reasoning 与工具调用的回传顺序；补齐按 call id 去重，完整历史下输出不变。 [#467](https://github.com/VicBilibily/GCMP/issues/467)
+- **Responses 终态消息身份校验**：部分 Responses 兼容端点会在 `response.completed` 中以新的消息 ID 重发已流式输出的 assistant 消息，此前会因身份不一致而重复输出同一段文本。现在仅当终态 `output` 布局与流式阶段一致、且终态消息文本与已流式内容逐字相同时，才把终态消息 ID 归一回流式 ID 参与校验与合并；布局不一致或内容存在差异时拒绝 ID 变更，按终态 ID 继续校验。终态消息 ID 重复或重标识后的 ID 被复用等身份异常统一抛出 `Responses text identity mismatch` 错误。
+
+---
+
+### Fixed
+
+- **Subagent tool call reconstruction**: In nested sessions where the host strips history, subagents received only a StatefulMarker placeholder assistant message plus new tool results from the second round on; the converted requests previously lacked tool calls paired with those results, causing full-round 400 failures on endpoints such as MiniMax M4 (`tool id not found (2013)`) and DeepSeek (`No tool call found for tool output`). The Anthropic, Responses, and Chat Completions converters now rebuild the missing `tool_use` / `function_call` / `tool_calls` from the calls recorded in the marker. Restored calls join the unified deduplication and ID remapping; the Chat channel sends images and normal messages only after all parallel tool results are returned, preserving the output order of reasoning and tool calls. Rebuilding is deduplicated by call id, so output remains unchanged with complete history. [#467](https://github.com/VicBilibily/GCMP/issues/467)
+- **Responses terminal message identity validation**: Some Responses-compatible endpoints re-emit an assistant message already streamed under a new message ID in `response.completed`, which previously duplicated the delivered text. The terminal message ID is now mapped back to the streamed ID for validation and merging only when the terminal `output` layout matches the streamed phase and the terminal message text is verbatim identical to the streamed content; layout mismatches or content differences reject the ID change, and validation continues under the terminal ID. Identity anomalies such as duplicate terminal message IDs or reuse of a re-identified ID now raise a `Responses text identity mismatch` error.
+
 ## [0.29.11] - 2026-12-08
 
 ### 新增
