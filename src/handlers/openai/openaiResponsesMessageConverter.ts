@@ -142,6 +142,7 @@ export class OpenAIResponsesMessageConverter {
             const textParts: string[] = [];
             const imageParts: vscode.LanguageModelDataPart[] = [];
             const toolCalls: Array<{ id: string; name: string; args: string }> = [];
+            const originalToolCallIds = new Set<string>();
             const toolResults: Array<{
                 callId: string;
                 content: string;
@@ -185,6 +186,7 @@ export class OpenAIResponsesMessageConverter {
                     } catch {
                         args = '{}';
                     }
+                    originalToolCallIds.add(part.callId?.trim() ?? '');
                     const id = callIdResolver.resolveToolCallId({
                         callId: part.callId,
                         messageIndex,
@@ -210,6 +212,27 @@ export class OpenAIResponsesMessageConverter {
             const joinedThinking = thinkingParts.join('').trim();
 
             if (role === 'assistant') {
+                // 按原始 ID 补齐剥离的调用，再统一重映射 ID；恢复结果也参与后续 reasoning 与图片排序。
+                const markerToolCalls = getReplayableToolCalls(message.content, {
+                    provider: currentOrigin.provider,
+                    sdkMode: 'openai-responses'
+                });
+                for (const [index, call] of markerToolCalls.entries()) {
+                    const originalCallId = call.id.trim();
+                    if (originalToolCallIds.has(originalCallId)) {
+                        continue;
+                    }
+                    originalToolCallIds.add(originalCallId);
+                    const id = callIdResolver.resolveToolCallId({
+                        callId: call.id,
+                        messageIndex,
+                        partIndex: message.content.length + index,
+                        name: call.name,
+                        argumentsJson: call.argumentsJson
+                    });
+                    toolCalls.push({ id, name: call.name, args: call.argumentsJson });
+                }
+
                 /**
                  * 严格回显端点（DeepSeek 等）在思考模式下只认明文 reasoning_text：
                  * - encrypted_content 不被识别，反而会让校验判定该轮「缺少 reasoning」
@@ -296,27 +319,6 @@ export class OpenAIResponsesMessageConverter {
                         status: 'completed' as const
                     } as unknown as ResponseFunctionToolCall);
                     pendingToolCallIds.add(toolCall.id);
-                }
-
-                // stateful 增量历史只带 marker + tool output，assistant 的 function_call 被剥离；
-                // 从 marker 重建，否则端点会报 "No tool call found for tool output with call_id ..."。
-                const emittedCallIds = new Set(toolCalls.map(call => call.id));
-                for (const call of getReplayableToolCalls(message.content, {
-                    provider: currentOrigin.provider,
-                    sdkMode: 'openai-responses'
-                })) {
-                    if (emittedCallIds.has(call.id)) {
-                        continue;
-                    }
-                    emittedCallIds.add(call.id);
-                    out.push({
-                        type: 'function_call' as const,
-                        call_id: call.id,
-                        name: call.name,
-                        arguments: call.argumentsJson,
-                        status: 'completed' as const
-                    } as unknown as ResponseFunctionToolCall);
-                    pendingToolCallIds.add(call.id);
                 }
             }
 

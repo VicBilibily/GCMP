@@ -84,20 +84,18 @@ export class OpenAIChatMessageConverter {
                 flushPendingUserMessages();
                 pendingToolCallIds.clear();
             }
-            if (isAssistantMessage) {
-                for (const part of message.content) {
-                    if (part instanceof vscode.LanguageModelToolCallPart) {
-                        pendingToolCallIds.add(part.callId);
-                    }
-                }
-            }
 
             for (const convertedPart of Array.isArray(convertedMessage) ? convertedMessage : [convertedMessage]) {
                 if (isUserResultMessage && convertedPart.role === 'user') {
                     pendingUserMessages.push(convertedPart);
                 } else {
                     result.push(convertedPart);
-                    if (convertedPart.role === 'tool') {
+                    if (convertedPart.role === 'assistant') {
+                        // 以实际输出为准，包含从 marker 恢复的工具调用。
+                        for (const call of convertedPart.tool_calls ?? []) {
+                            pendingToolCallIds.add(call.id);
+                        }
+                    } else if (convertedPart.role === 'tool') {
                         pendingToolCallIds.delete(convertedPart.tool_call_id);
                     }
                 }

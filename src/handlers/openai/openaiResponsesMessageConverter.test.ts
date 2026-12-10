@@ -1040,6 +1040,95 @@ test('Responses 从 marker 重建被 stateful 增量剥离的 function_call，�
     );
 });
 
+for (const strippedTurns of [
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true]
+]) {
+    test(`Responses marker 调用沿用跨轮次 ID 重映射（剥离=${strippedTurns.join(',')}）`, async () => {
+        const { OpenAIResponsesMessageConverter } = await getConverterModule();
+        const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+        const history = strippedTurns.flatMap((stripped, index) => [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    ...(stripped ? [] : [{ callId: 'repeat', name: 'probe', input: { index } }]),
+                    createMarkerPart({
+                        provider: 'openai',
+                        modelId: 'gpt-5.4',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: `response-${index}`,
+                        toolCalls: [{ id: 'repeat', name: 'probe', argumentsJson: JSON.stringify({ index }) }]
+                    })
+                ]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'repeat', content: [new vscodeMock.LanguageModelTextPart(`result-${index}`)] }]
+            }
+        ]);
+        const snapshot = JSON.stringify(history);
+        const result = converter.convertMessagesToOpenAIResponses(history as never, undefined, {
+            provider: 'openai',
+            modelId: 'gpt-5.4'
+        });
+
+        assert.deepEqual(result.messages, [
+            { type: 'function_call', call_id: 'repeat', name: 'probe', arguments: '{"index":0}', status: 'completed' },
+            { type: 'function_call_output', call_id: 'repeat', output: 'result-0', status: 'completed' },
+            {
+                type: 'function_call',
+                call_id: 'repeat__gcmpDup2',
+                name: 'probe',
+                arguments: '{"index":1}',
+                status: 'completed'
+            },
+            { type: 'function_call_output', call_id: 'repeat__gcmpDup2', output: 'result-1', status: 'completed' }
+        ]);
+        assert.equal(JSON.stringify(history), snapshot);
+    });
+}
+
+for (const completeThinking of [undefined, '完整思考']) {
+    test(`Responses marker 恢复工具调用前回传 reasoning（已有思考=${completeThinking !== undefined}）`, async () => {
+        const { OpenAIResponsesMessageConverter } = await getConverterModule();
+        const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+        const result = converter.convertMessagesToOpenAIResponses(
+            [
+                {
+                    role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                    content: [
+                        createMarkerPart({
+                            provider: 'deepseek',
+                            modelId: 'deepseek-flash',
+                            sdkMode: 'openai-responses',
+                            sessionId: 'session-1',
+                            responseId: 'response-1',
+                            completeThinking,
+                            toolCalls: [{ id: 'call-1', name: 'probe', argumentsJson: '{}' }]
+                        })
+                    ]
+                },
+                {
+                    role: vscodeMock.LanguageModelChatMessageRole.User,
+                    content: [{ callId: 'call-1', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+                }
+            ] as never,
+            deepSeekConfig as never,
+            { provider: 'deepseek', modelId: 'deepseek-flash' },
+            { injectReasoningPlaceholder: true }
+        );
+
+        assert.deepEqual(result.messages, [
+            { type: 'reasoning', summary: [], content: [{ type: 'reasoning_text', text: completeThinking ?? ' ' }] },
+            { type: 'function_call', call_id: 'call-1', name: 'probe', arguments: '{}', status: 'completed' },
+            { type: 'function_call_output', call_id: 'call-1', output: 'ok', status: 'completed' }
+        ]);
+    });
+}
+
 test('Responses marker 工具调用不与完整回放的 function_call 重复', async () => {
     const { OpenAIResponsesMessageConverter } = await getConverterModule();
     const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
