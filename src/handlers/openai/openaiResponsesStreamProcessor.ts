@@ -96,6 +96,8 @@ interface OpenAIResponsesStreamProcessorOptions {
     requireExplicitTerminal?: boolean;
 }
 
+type ResponsesMessageContent = Array<{ type: string; text?: string }>;
+
 export class OpenAIResponsesStreamProcessor {
     private readonly modelName: string;
     private readonly displayName: string;
@@ -116,6 +118,10 @@ export class OpenAIResponsesStreamProcessor {
     private readonly deliveredText = new Map<string, string>();
     private readonly textItemIndices = new Map<string, number>();
     private readonly textIndexItems = new Map<number, string>();
+    private readonly completedMessageContents = new Map<string, ResponsesMessageContent>();
+    private readonly streamedOutputTypes = new Map<number, string>();
+    private readonly streamedOutputIndices = new Map<string, number>();
+    private hasConflictingOutputPositions = false;
     private lastTextKey: string | undefined;
     private lastTextPosition: [number, number] | undefined;
 
@@ -338,6 +344,7 @@ export class OpenAIResponsesStreamProcessor {
                     return;
                 }
                 const item = event.item;
+                this.recordStreamedOutputPosition(item, event.output_index);
                 // 官方实现：output_item.added 仅处理 function_call，reasoning 在 output_item.done 中处理
                 if (item?.type === 'message') {
                     this.textKey(item.id, event.output_index, 0);
@@ -383,9 +390,13 @@ export class OpenAIResponsesStreamProcessor {
                     return;
                 }
                 const item = event.item;
+                this.recordStreamedOutputPosition(item, event.output_index);
                 // 推理项完成：与官方实现对齐，在 output_item.done 处理 reasoning
                 if (item?.type === 'message') {
                     this.reconcileMessage(item, event.output_index);
+                    if (item.id && event.output_index !== undefined) {
+                        this.completedMessageContents.set(item.id, item.content ?? []);
+                    }
                 }
                 // 官方对所有 reasoning 项都进入此分支，有加密内容时输出，无加密内容时为 no-op
                 if (item && item.type === 'reasoning') {
@@ -463,7 +474,10 @@ export class OpenAIResponsesStreamProcessor {
                     reason === 'max_output_tokens' ? 'length'
                     : typeof reason === 'string' ? reason
                     : null;
-                this.finalizeResponse(event.response, finishReason, reason === 'content_filter');
+                this.finalizeResponse(event.response, {
+                    finishReason,
+                    suppressPendingTools: reason === 'content_filter'
+                });
                 if (finishReason === 'length') {
                     Logger.warn(`${this.modelName} Responses API response.incomplete: max_output_tokens`);
                     return;
@@ -483,7 +497,7 @@ export class OpenAIResponsesStreamProcessor {
                 );
             })
             .on('response.completed', event => {
-                this.finalizeResponse(event.response);
+                this.finalizeResponse(event.response, { allowCompletedMessageIdRewrite: true });
             })
             .on('error', error => {
                 // 保存错误，并中止请求
@@ -674,15 +688,102 @@ export class OpenAIResponsesStreamProcessor {
         this.lastTextPosition = [outputIndex, contentIndex];
     }
 
-    private reconcileMessage(
-        item: { id?: string; content?: Array<{ type: string; text?: string }> },
-        outputIndex?: number
-    ): void {
+    private reconcileMessage(item: { id?: string; content?: ResponsesMessageContent }, outputIndex?: number): void {
         for (const [contentIndex, part] of (item.content ?? []).entries()) {
             if (part.type === 'output_text' && typeof part.text === 'string') {
                 this.reconcileText(part.text, item.id, outputIndex, contentIndex);
             }
         }
+    }
+
+    private recordStreamedOutputPosition(item: { id?: string; type: string } | undefined, outputIndex?: number): void {
+        if (!item?.type || outputIndex === undefined || this.hasConflictingOutputPositions) {
+            return;
+        }
+
+        const previousType = this.streamedOutputTypes.get(outputIndex);
+        const previousIndex = item.id ? this.streamedOutputIndices.get(item.id) : undefined;
+        if (
+            (previousType !== undefined && previousType !== item.type) ||
+            (previousIndex !== undefined && previousIndex !== outputIndex)
+        ) {
+            this.hasConflictingOutputPositions = true;
+            return;
+        }
+
+        this.streamedOutputTypes.set(outputIndex, item.type);
+        if (item.id) {
+            this.streamedOutputIndices.set(item.id, outputIndex);
+        }
+    }
+
+    private matchesStreamedOutputLayout(output: Array<{ id?: string; type?: string }>): boolean {
+        if (this.hasConflictingOutputPositions) {
+            return false;
+        }
+        for (const [outputIndex, type] of this.streamedOutputTypes) {
+            if (output[outputIndex]?.type !== type) {
+                return false;
+            }
+        }
+        for (const outputIndex of this.textIndexItems.keys()) {
+            if (output[outputIndex]?.type !== 'message') {
+                return false;
+            }
+        }
+        return output.every((item, outputIndex) => {
+            if (!item?.id) {
+                return true;
+            }
+            const streamedIndex = this.streamedOutputIndices.get(item.id);
+            const textIndex = this.textItemIndices.get(item.id);
+            return (
+                (streamedIndex === undefined || streamedIndex === outputIndex) &&
+                (textIndex === undefined || textIndex === outputIndex)
+            );
+        });
+    }
+
+    private getTerminalTextItemId(itemId: string, outputIndex: number, content: ResponsesMessageContent): string {
+        const streamedId = this.textIndexItems.get(outputIndex);
+        if (!streamedId || this.textItemIndices.has(itemId)) {
+            return itemId;
+        }
+        const completedContent = this.completedMessageContents.get(streamedId);
+        if (!completedContent || completedContent.length !== content.length) {
+            return itemId;
+        }
+
+        const indexPrefix = `index:${outputIndex}:`;
+        const unboundItemPrefix = `item:${itemId}:`;
+        let matchedTextParts = 0;
+        for (const [contentIndex, part] of content.entries()) {
+            const completedPart = completedContent[contentIndex];
+            if (
+                part.type !== 'output_text' ||
+                completedPart?.type !== 'output_text' ||
+                typeof part.text !== 'string' ||
+                part.text !== completedPart.text ||
+                part.text !== (this.deliveredText.get(`${indexPrefix}${contentIndex}`) ?? '')
+            ) {
+                return itemId;
+            }
+            if (part.text) {
+                matchedTextParts++;
+            }
+        }
+        if (matchedTextParts === 0) {
+            return itemId;
+        }
+        for (const key of this.deliveredText.keys()) {
+            if (key.startsWith(unboundItemPrefix)) {
+                return itemId;
+            }
+            if (key.startsWith(indexPrefix)) {
+                matchedTextParts--;
+            }
+        }
+        return matchedTextParts === 0 ? streamedId : itemId;
     }
 
     private finalizeResponse(
@@ -696,11 +797,18 @@ export class OpenAIResponsesStreamProcessor {
                 name?: string;
                 call_id?: string;
                 arguments?: string;
-                content?: Array<{ type: string; text?: string }>;
+                content?: ResponsesMessageContent;
             }>;
         },
-        finishReason: OpenAIResponsesFinishReason = null,
-        suppressPendingTools = false
+        {
+            finishReason = null,
+            suppressPendingTools = false,
+            allowCompletedMessageIdRewrite = false
+        }: {
+            finishReason?: OpenAIResponsesFinishReason;
+            suppressPendingTools?: boolean;
+            allowCompletedMessageIdRewrite?: boolean;
+        } = {}
     ): void {
         this.streamEndTime = Date.now();
         this.finishReason = finishReason;
@@ -712,25 +820,37 @@ export class OpenAIResponsesStreamProcessor {
 
         const output = response.output;
         if (Array.isArray(output) && !suppressPendingTools) {
+            const canRewriteMessageIds = allowCompletedMessageIdRewrite && this.matchesStreamedOutputLayout(output);
             const indexedOutput = output.map((item, position) => ({
                 item,
                 outputIndex:
-                    item.type === 'message' && item.id ? (this.textItemIndices.get(item.id) ?? position) : position
+                    item.type === 'message' && item.id ? (this.textItemIndices.get(item.id) ?? position) : position,
+                textItemId:
+                    canRewriteMessageIds && item.type === 'message' && item.id ?
+                        this.getTerminalTextItemId(item.id, position, item.content ?? [])
+                    :   item.id
             }));
             const messageIndices = new Set<number>();
-            for (const { outputIndex, item } of indexedOutput) {
+            const messageIds = new Set<string>();
+            for (const { outputIndex, item, textItemId } of indexedOutput) {
                 if (item.type === 'message') {
                     if (messageIndices.has(outputIndex)) {
                         throw new Error('Responses text identity mismatch: duplicate terminal message index');
                     }
                     messageIndices.add(outputIndex);
-                    this.textKey(item.id, outputIndex, 0);
+                    if (item.id) {
+                        if (messageIds.has(item.id)) {
+                            throw new Error('Responses text identity mismatch: duplicate terminal message id');
+                        }
+                        messageIds.add(item.id);
+                    }
+                    this.textKey(textItemId, outputIndex, 0);
                 }
             }
             this.state.beginCompletedPhase(output);
-            for (const { outputIndex, item } of indexedOutput) {
+            for (const { outputIndex, item, textItemId } of indexedOutput) {
                 if (item.type === 'message') {
-                    this.reconcileMessage(item, outputIndex);
+                    this.reconcileMessage({ id: textItemId, content: item.content }, outputIndex);
                 }
                 if (item.type === 'function_call' && (item.id || item.call_id) && item.name) {
                     const callId = item.call_id || item.id!;

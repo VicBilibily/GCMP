@@ -19,7 +19,7 @@ description: "火山方舟（Volcengine）模型清单维护规则：下线核�
 - 豆包系列只预置 `doubao-seed-evolving`，数字版本不预置。
 - 按量计费只预置 `doubao-seed-evolving` 与 DeepSeek 系列，GLM/Kimi 等第三方模型仅保留在套餐通道。
 - Auto 模型（`ark-code-latest`）不预置。
-- Coding Plan 与 Agent Plan 两通道的模型集合保持一致。
+- 模型收录以各通道官方支持清单为准：新模型通常先在 Agent Plan 上架、后进入 Coding Plan，两通道不必严格一致；Coding Plan 未收录的模型先仅预置 Agent Plan 通道，待其进入 Coding Plan 后再补齐。
 
 ## 字段与校验
 

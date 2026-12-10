@@ -342,6 +342,145 @@ test('integrity: changed message identity is rejected', async () => {
     );
 });
 
+test('integrity: completed response may reidentify a finished message with identical text', async () => {
+    const item = message('partial answer');
+    const reasoning = { id: 'stream-reasoning', type: 'reasoning' };
+    assert.equal(
+        await consume([
+            { type: 'response.output_item.added', output_index: 0, item: reasoning },
+            { type: 'response.output_item.done', output_index: 0, item: reasoning },
+            { ...delta('partial'), output_index: 1 },
+            { ...delta(' answer'), output_index: 1 },
+            { type: 'response.output_item.done', output_index: 1, item },
+            {
+                type: 'response.completed',
+                response: {
+                    id: 'resp',
+                    output: [
+                        { ...reasoning, id: 'terminal-reasoning' },
+                        { ...item, id: 'terminal-message' }
+                    ]
+                }
+            }
+        ]),
+        'partial answer'
+    );
+});
+
+for (const { layout, firstIndex, terminalIds } of [
+    { layout: 'reordered', firstIndex: 1, terminalIds: ['later', 'unseen'] },
+    { layout: 'compacted', firstIndex: 0, terminalIds: ['unseen', 'later'] },
+    { layout: 'missing a streamed message', firstIndex: 0, terminalIds: ['unseen'] }
+]) {
+    test(`integrity: completed message id cannot change when terminal output is ${layout}`, async () => {
+        const first = message('same');
+        const later = { ...message('final'), id: 'later' };
+        const output: string[] = [];
+        await assert.rejects(
+            consume(
+                [
+                    { type: 'response.output_item.done', output_index: firstIndex, item: first },
+                    { type: 'response.output_item.done', output_index: 2, item: later },
+                    {
+                        type: 'response.completed',
+                        response: {
+                            id: 'resp',
+                            output: terminalIds.map(id => (id === later.id ? later : { ...first, id }))
+                        }
+                    }
+                ],
+                output
+            ),
+            /identity mismatch/i
+        );
+        assert.equal(output.join(''), 'same\n\nfinal');
+    });
+}
+
+const firstReasoning = { id: 'first-reasoning', type: 'reasoning' };
+const lastReasoning = { id: 'last-reasoning', type: 'reasoning' };
+const rewrittenMessage = { ...message('same'), id: 'terminal-message' };
+
+for (const { mismatch, terminalOutput } of [
+    { mismatch: 'moves a known reasoning id', terminalOutput: [lastReasoning, rewrittenMessage, firstReasoning] },
+    {
+        mismatch: 'changes the type of a known reasoning slot',
+        terminalOutput: [{ ...message(''), id: 'empty-message' }, rewrittenMessage, lastReasoning]
+    },
+    { mismatch: 'omits a known reasoning slot', terminalOutput: [firstReasoning, rewrittenMessage] }
+]) {
+    test(`integrity: completed message id cannot change when terminal output ${mismatch}`, async () => {
+        const output: string[] = [];
+        await assert.rejects(
+            consume(
+                [
+                    { type: 'response.output_item.added', output_index: 0, item: firstReasoning },
+                    { type: 'response.output_item.done', output_index: 1, item: message('same') },
+                    { type: 'response.output_item.done', output_index: 2, item: lastReasoning },
+                    { type: 'response.completed', response: { id: 'resp', output: terminalOutput } }
+                ],
+                output
+            ),
+            /identity mismatch/i
+        );
+        assert.equal(output.join(''), 'same');
+    });
+}
+
+for (const { name, itemDone, finalText } of [
+    { name: 'the output item was not marked done', itemDone: false, finalText: 'answer' },
+    { name: 'the terminal text changes', itemDone: true, finalText: 'different answer' },
+    { name: 'the terminal text adds a suffix', itemDone: true, finalText: 'answer continued' }
+]) {
+    test(`integrity: completed message id change is rejected when ${name}`, async () => {
+        const output: string[] = [];
+        await assert.rejects(
+            consume(
+                [
+                    delta('answer'),
+                    ...(itemDone ?
+                        [{ type: 'response.output_item.done', output_index: 0, item: message('answer') }]
+                    :   []),
+                    {
+                        type: 'response.completed',
+                        response: { id: 'resp', output: [{ ...message(finalText), id: 'terminal-message' }] }
+                    }
+                ],
+                output
+            ),
+            /identity mismatch/i
+        );
+        assert.equal(output.join(''), 'answer');
+    });
+}
+
+test('integrity: completed message cannot claim an unindexed streamed message id', async () => {
+    await assert.rejects(
+        consume([
+            delta('answer'),
+            { type: 'response.output_item.done', output_index: 0, item: message('answer') },
+            { ...delta('other'), item_id: 'terminal-message', output_index: undefined },
+            {
+                type: 'response.completed',
+                response: { id: 'resp', output: [{ ...message('answer'), id: 'terminal-message' }] }
+            }
+        ]),
+        /identity mismatch/i
+    );
+});
+
+test('integrity: a reidentified terminal message id cannot be repeated', async () => {
+    const terminalItem = { ...message('answer'), id: 'terminal-message' };
+    await assert.rejects(
+        consume([
+            delta('answer'),
+            { type: 'response.output_item.done', output_index: 0, item: message('answer') },
+            { type: 'response.completed', response: { id: 'resp', output: [terminalItem, terminalItem] } }
+        ]),
+        /identity mismatch/i
+    );
+});
+
 test('integrity: binding an index migrates every content part', async () => {
     const item = message('first');
     item.content.push({ type: 'output_text', text: 'second', annotations: [] });
