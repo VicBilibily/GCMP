@@ -37,6 +37,19 @@ export interface GeminiToolCallMarker {
     name: string;
 }
 
+/**
+ * 当前 assistant 轮次发出的工具调用（本地 callId + 入参 JSON）。
+ *
+ * 宿主在 stateful 增量模式下只回传「带 marker 的空 assistant 消息 + 新的 tool result」，
+ * assistant 正文与工具调用会被剥离。只存 thinking 的通道（Anthropic / OpenAI Chat / Responses）
+ * 必须靠这份记录重建 tool_use / tool_calls / function_call，否则 tool result 会对不上 id。
+ */
+export interface StatefulMarkerToolCall {
+    id: string;
+    name: string;
+    argumentsJson: string;
+}
+
 const StatefulMarkerExtension = 'vicanent.gcmp';
 type StatefulMarkerExtension = 'vicanent.gcmp';
 export interface StatefulMarkerContainer {
@@ -83,6 +96,8 @@ export interface StatefulMarkerContainer {
     geminiToolCalls?: GeminiToolCallMarker[];
     /** 当前 assistant 轮次是否发生过工具调用 */
     hasToolCalls?: boolean;
+    /** 当前 assistant 轮次的工具调用明细，供 stateful 增量历史重建 tool_use / tool_calls / function_call */
+    toolCalls?: StatefulMarkerToolCall[];
     /** 跨轮次持久化的 API 实际 usage（归一化格式），供下轮增量 token 预估 */
     usage?: MarkerUsage;
 }
@@ -210,4 +225,63 @@ export function* getAllStatefulMarkersAndIndicies(messages: readonly vscode.Lang
         }
     }
     return undefined;
+}
+
+function isMarkerDataPart(part: unknown): part is { mimeType: string; data: Uint8Array } {
+    return (
+        typeof part === 'object' &&
+        part !== null &&
+        'mimeType' in part &&
+        typeof (part as { mimeType?: unknown }).mimeType === 'string' &&
+        'data' in part &&
+        (part as { data?: unknown }).data instanceof Uint8Array
+    );
+}
+
+function normalizeMarkerToolCalls(value: unknown): StatefulMarkerToolCall[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    const calls: StatefulMarkerToolCall[] = [];
+    for (const item of value) {
+        if (typeof item !== 'object' || item === null) {
+            continue;
+        }
+        const { id, name, argumentsJson } = item as Partial<StatefulMarkerToolCall>;
+        if (
+            typeof id !== 'string' ||
+            id.trim() === '' ||
+            typeof name !== 'string' ||
+            name.trim() === '' ||
+            typeof argumentsJson !== 'string'
+        ) {
+            continue;
+        }
+        calls.push({ id, name, argumentsJson });
+    }
+    return calls;
+}
+
+/**
+ * 读取 assistant 消息里 StatefulMarker 记录的工具调用。
+ *
+ * 只认最新的 marker；provider / sdkMode 不匹配时返回空，避免把别的通道的调用塞进当前协议。
+ * 工具调用不是 provider 私有的不透明状态，因此不随凭据轮换（filterStatefulReplay）而丢弃。
+ */
+export function getReplayableToolCalls(
+    content: readonly unknown[],
+    expected: { provider: string; sdkMode: StatefulMarkerContainer['sdkMode'] }
+): StatefulMarkerToolCall[] {
+    for (let index = content.length - 1; index >= 0; index--) {
+        const part = content[index];
+        if (!isMarkerDataPart(part) || !isStatefulMarkerMimeType(part.mimeType)) {
+            continue;
+        }
+        const marker = decodeStatefulMarker(part.data)?.marker;
+        if (!marker || marker.provider !== expected.provider || marker.sdkMode !== expected.sdkMode) {
+            return [];
+        }
+        return normalizeMarkerToolCalls(marker.toolCalls);
+    }
+    return [];
 }

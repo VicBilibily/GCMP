@@ -20,8 +20,8 @@ let vscodeMock!: {
         metadata?: Record<string, unknown>
     ) => unknown;
     LanguageModelTextPart: new (value: string) => unknown;
-    LanguageModelToolCallPart: new (...args: unknown[]) => unknown;
-    LanguageModelToolResultPart: new (...args: unknown[]) => unknown;
+    LanguageModelToolCallPart: new (callId: string, name: string, input: unknown) => unknown;
+    LanguageModelToolResultPart: new (callId: string, content: unknown[]) => unknown;
 };
 
 function encodeStatefulMarkerForTest(marker: Record<string, unknown>): Uint8Array {
@@ -68,8 +68,19 @@ async function getConverterModule() {
         LanguageModelTextPart: class {
             constructor(public value: string) {}
         },
-        LanguageModelToolCallPart: class {},
-        LanguageModelToolResultPart: class {}
+        LanguageModelToolCallPart: class {
+            constructor(
+                public callId: string,
+                public name: string,
+                public input: unknown
+            ) {}
+        },
+        LanguageModelToolResultPart: class {
+            constructor(
+                public callId: string,
+                public content: unknown[]
+            ) {}
+        }
     };
 
     const originalRequire = NodeModule.prototype.require;
@@ -172,6 +183,78 @@ for (const field of ['data', 'redactedData'] as const) {
         }
     });
 }
+
+test('Anthropic 从 marker 重建被 stateful 增量剥离的 tool_use，tool_result 保持配对', async () => {
+    const { apiMessageToAnthropicMessage } = await getConverterModule();
+    const result = apiMessageToAnthropicMessage(makeModelConfig(), [
+        {
+            role: 'assistant',
+            content: [
+                {
+                    data: encodeStatefulMarkerForTest({
+                        provider: 'opencode',
+                        toolCalls: [
+                            {
+                                id: 'call_function_probe_1',
+                                name: 'powershell',
+                                argumentsJson: '{"command":"Get-Date"}'
+                            }
+                        ]
+                    }),
+                    mimeType: CustomDataPartMimeTypes.StatefulMarker
+                }
+            ]
+        },
+        {
+            role: 'user',
+            content: [{ callId: 'call_function_probe_1', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+        }
+    ] as never);
+
+    assert.deepEqual(getAssistantContent(result), [
+        { type: 'tool_use', id: 'call_function_probe_1', name: 'powershell', input: { command: 'Get-Date' } }
+    ]);
+    const userContent = result.messages.find(message => message.role === 'user')?.content as {
+        type: string;
+        tool_use_id?: string;
+    }[];
+    assert.deepEqual(userContent[0], {
+        type: 'tool_result',
+        tool_use_id: 'call_function_probe_1',
+        content: [{ type: 'text', text: 'ok' }]
+    });
+});
+
+test('Anthropic marker 工具调用只补齐缺失项，不跨 provider 回放', async () => {
+    const { apiMessageToAnthropicMessage } = await getConverterModule();
+    const convert = (markerProvider: string) =>
+        apiMessageToAnthropicMessage(makeModelConfig(), [
+            {
+                role: 'assistant',
+                content: [
+                    new vscodeMock.LanguageModelToolCallPart('call_a', 'view', { path: 'a' }),
+                    {
+                        data: encodeStatefulMarkerForTest({
+                            provider: markerProvider,
+                            toolCalls: [
+                                { id: 'call_a', name: 'view', argumentsJson: '{"path":"a"}' },
+                                { id: 'call_b', name: 'powershell', argumentsJson: '{"command":"x"}' }
+                            ]
+                        }),
+                        mimeType: CustomDataPartMimeTypes.StatefulMarker
+                    }
+                ]
+            }
+        ] as never);
+
+    assert.deepEqual(getAssistantContent(convert('opencode')), [
+        { type: 'tool_use', id: 'call_a', name: 'view', input: { path: 'a' } },
+        { type: 'tool_use', id: 'call_b', name: 'powershell', input: { command: 'x' } }
+    ]);
+    assert.deepEqual(getAssistantContent(convert('foreign-provider')), [
+        { type: 'tool_use', id: 'call_a', name: 'view', input: { path: 'a' } }
+    ]);
+});
 
 test('Anthropic invalid redactedData is not emitted as ciphertext', async () => {
     const { apiMessageToAnthropicMessage } = await getConverterModule();

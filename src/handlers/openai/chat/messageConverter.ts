@@ -3,7 +3,7 @@ import OpenAI from 'openai';
 import type { ModelConfig } from '../../../types/sharedTypes';
 import { Logger } from '../../../utils/runtime/logger';
 import { sanitizeToolSchema } from '../../../utils/text/schemaSanitizer';
-import { decodeStatefulMarker } from '../../stateful/statefulMarker';
+import { decodeStatefulMarker, getReplayableToolCalls } from '../../stateful/statefulMarker';
 import { REASONING_PLACEHOLDER_TEXT, shouldInjectReasoningPlaceholder } from '../../reasoningPlaceholder';
 import { GCMP_SYSTEM_MESSAGE_NAME, isStatefulMarkerMimeType } from '../../types';
 import type { OpenAIProviderContext } from '../shared/providerContext';
@@ -346,6 +346,26 @@ export class OpenAIChatMessageConverter {
                     }
                 });
             }
+        }
+
+        // stateful 增量历史只带 marker + tool 消息，assistant 的 tool_calls 被剥离；
+        // 从 marker 重建，避免出现没有对应 assistant tool_call 的 tool 消息。
+        for (const call of getReplayableToolCalls(message.content, {
+            provider: this.provider,
+            sdkMode: 'openai'
+        })) {
+            if (seenCallIds.has(call.id)) {
+                continue;
+            }
+            seenCallIds.add(call.id);
+            toolCalls.push({
+                id: call.id,
+                type: 'function',
+                function: {
+                    name: call.name,
+                    arguments: call.argumentsJson
+                }
+            });
         }
 
         // 从消息中提取思考内容（若存在），用于兼容部分网关/模型的上下文传递。

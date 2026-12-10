@@ -11,7 +11,8 @@ import {
     encodeStatefulMarker,
     GeminiThoughtSignatureMarker,
     MarkerUsage,
-    StatefulMarkerContainer
+    StatefulMarkerContainer,
+    StatefulMarkerToolCall
 } from './stateful/statefulMarker';
 import { toOptionalStatefulMarkerField } from './stateful/statefulMarkerCodec';
 import { CustomDataPartMimeTypes } from './types';
@@ -104,6 +105,8 @@ export class StreamReporter {
     private readonly toolCallAccumulator = new ToolCallAccumulator();
     /** 响应级工具调用 id 去重集合：重复 id 改名，避免重复 id 沉淀进聊天历史 */
     private readonly reportedToolCallIds = new Set<string>();
+    /** 当前轮次发出的工具调用明细，供 StatefulMarker 在 stateful 增量回放时重建 tool_use / tool_calls */
+    private readonly reportedToolCalls: StatefulMarkerToolCall[] = [];
 
     private readonly sessionId: string;
     private readonly subSessionId: string | undefined;
@@ -238,6 +241,11 @@ export class StreamReporter {
         this.progress.report(new vscode.LanguageModelToolCallPart(uniqueCallId, name, args));
         this.hasReceivedContent = true;
         this.hasToolCalls = true;
+
+        // gemini 通道的 marker 已保存完整原生命名内容（geminiContents），这里不重复记录工具入参
+        if (this.sdkMode !== 'gemini') {
+            this.reportedToolCalls.push({ id: uniqueCallId, name, argumentsJson: argsJson ?? '{}' });
+        }
 
         Logger.info(`[${this.modelName}] Successfully processed tool call: ${name} toolCallId: ${uniqueCallId}`);
     }
@@ -582,6 +590,7 @@ export class StreamReporter {
             geminiThoughtSignatures:
                 this.geminiThoughtSignatures.length > 0 ? [...this.geminiThoughtSignatures] : undefined,
             hasToolCalls: this.hasToolCalls,
+            toolCalls: this.reportedToolCalls.length > 0 ? [...this.reportedToolCalls] : undefined,
             usage: innerUsage,
             provider: this.provider,
             modelId: this.modelId,
