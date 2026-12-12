@@ -292,6 +292,37 @@
                     "context": "all_turns"
                 }
             }
+        },
+        {
+            "id": "gpt-6.3-astra",
+            "name": "GPT-6.3 Astra (ChatGPT)",
+            "sdkMode": "openai-responses",
+            "tooltip": "ChatGPT 提供的 GPT-6.3 旗舰模型，适合复杂编程、视觉设计与研究任务",
+            "contextSize": [400000, 600000, 1000000],
+            "maxInputTokens": 922000,
+            "maxOutputTokens": 128000,
+            "webSearchTool": true,
+            "useInstructions": true,
+            "useRoleDeveloper": true,
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
+            "serviceTier": ["default", "priority"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": {
+                "pricing": [8, 40, 0.4],
+                "tiers": [
+                    { "serviceTier": "priority", "pricing": [16, 80, 0.8] }
+                ]
+            },
+            "extraBody": {
+                "store": false,
+                "tool_choice": "auto",
+                "text": { "verbosity": "low" },
+                "reasoning": {
+                    "effort": "medium",
+                    "summary": "auto",
+                    "context": "all_turns"
+                }
+            }
         }
     ]
 }
