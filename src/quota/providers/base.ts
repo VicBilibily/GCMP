@@ -26,32 +26,49 @@ export abstract class QuotaProviderBase<TRaw> {
         return new Error(t('Invalid response format: {0}', '响应格式错误: {0}', String(parseError)));
     }
 
-    /** 单次配额查询超时，与 codex/grok 对齐；防止网络挂起时状态栏 isLoading 永久占用 */
-    private static readonly FETCH_TIMEOUT_MS = 10000;
+    /** 单次配额查询的默认取消时间。 */
+    private static readonly FETCH_TIMEOUT_MS = 10_000;
 
-    /** 查询原始数据：HTTP 执行与 JSON 解析统一在此，业务校验交给子类 */
-    async fetch(apiKey: string, site?: string): Promise<TRaw> {
+    /** 查询原始数据；指定 deadlineMs 时，在期限内取消请求并结束等待。 */
+    async fetch(apiKey: string, site?: string, deadlineMs?: number): Promise<TRaw> {
         const { url, init } = this.buildRequest(apiKey, site);
 
-        // 超时与调用方传入的 signal（如有）合并：任一触发即中断
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), QuotaProviderBase.FETCH_TIMEOUT_MS);
         const externalSignal = init.signal;
-        if (externalSignal) {
-            if (externalSignal.aborted) {
-                controller.abort();
-            } else {
-                externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
-            }
+        const abort = () => controller.abort();
+        if (externalSignal?.aborted) {
+            abort();
+        } else {
+            externalSignal?.addEventListener('abort', abort, { once: true });
         }
 
+        let onDeadline: (() => void) | undefined;
+        const timeoutId = setTimeout(() => {
+            abort();
+            onDeadline?.();
+        }, deadlineMs ?? QuotaProviderBase.FETCH_TIMEOUT_MS);
+
         let response: Response;
+        let responseText: string;
         try {
-            response = await ConfigManager.fetchWithProxy(
+            const pending = ConfigManager.fetchWithProxy(
                 url,
                 { ...init, signal: controller.signal },
                 { providerKey: this.providerKey }
             );
+            if (deadlineMs === undefined) {
+                response = await pending;
+                responseText = await response.text();
+            } else {
+                const deadline = new Promise<never>((_, reject) => {
+                    onDeadline = () => reject(controller.signal.reason);
+                });
+                const read = pending.then(async result => {
+                    controller.signal.throwIfAborted();
+                    return { response: result, responseText: await result.text() };
+                });
+                ({ response, responseText } = await Promise.race([read, deadline]));
+            }
         } catch (error) {
             if (controller.signal.aborted && !externalSignal?.aborted) {
                 throw new Error(t('Quota query timed out', '配额查询超时'));
@@ -59,9 +76,8 @@ export abstract class QuotaProviderBase<TRaw> {
             throw error;
         } finally {
             clearTimeout(timeoutId);
+            externalSignal?.removeEventListener('abort', abort);
         }
-
-        const responseText = await response.text();
 
         let payload: unknown;
         try {

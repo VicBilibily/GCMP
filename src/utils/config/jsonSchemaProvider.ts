@@ -78,8 +78,15 @@ export class JsonSchemaProvider {
 
     private static getUseInstructionsDescription(): string {
         return t(
-            'Whether to use the instructions parameter in the Responses API (optional)\n- false: pass system messages via user messages (default)\n- true: pass system messages via the instructions parameter',
-            '是否在 Responses API 中使用 instructions 参数（可选）\n- false: 使用用户消息传递系统消息（默认）\n- true: 使用 instructions 参数传递系统消息'
+            'Whether to use the instructions parameter in the Responses API (optional)\n- false: pass system messages via user messages (default)\n- true: pass system messages via the instructions parameter\n- useRoleDeveloper=true takes precedence',
+            '是否在 Responses API 中使用 instructions 参数（可选）\n- false: 使用用户消息传递系统消息（默认）\n- true: 使用 instructions 参数传递系统消息\n- useRoleDeveloper=true 时优先使用 developer 消息'
+        );
+    }
+
+    private static getUseRoleDeveloperDescription(): string {
+        return t(
+            'Pass system instructions as the first developer message in input (openai-responses only). Takes precedence over useInstructions. Default: false; when disabled, useInstructions controls placement. The model must support the developer role.',
+            '将系统指令作为 input 的首条 developer 消息传递（仅 openai-responses 生效），优先于 useInstructions。默认 false；关闭时由 useInstructions 控制传递方式。模型须支持 developer 角色。'
         );
     }
 
@@ -211,8 +218,8 @@ export class JsonSchemaProvider {
     private static getThinkingFormatDescription(includeModeNote: boolean = false): string {
         return includeModeNote ?
                 t(
-                    'Transmission format for thinking-mode parameters, used to match the API format requirements of different models (other values only for openai/openai-sse; effort-only passes reasoningEffort through as-is for all modes)',
-                    '思考模式参数的传递格式，用于兼容不同模型的API格式要求（其他值仅 openai/openai-sse 模式生效；effort-only 对所有模式生效，reasoningEffort 原样透传）'
+                    'Transmission format for thinking-mode parameters (other values only for openai/openai-sse; effort-only also supports openai-responses and anthropic)',
+                    '思考模式参数的传递格式（其他值仅对 openai/openai-sse 生效；effort-only 也支持 openai-responses 和 anthropic）'
                 )
             :   t(
                     'Transmission format for thinking-mode parameters, used to match the API format requirements of different models',
@@ -652,11 +659,15 @@ export class JsonSchemaProvider {
                 "Effort format (none only): pass { reasoning_effort: 'none' } directly when reasoningEffort is 'none'",
                 "当 reasoningEffort 为 none 时直接传递 { reasoning_effort: 'none' }，忽略思考参数"
             ),
-            t(
-                'Effort-only: ignore the thinking option and pass reasoningEffort through as-is (all modes)',
-                '忽略 thinking 配置，reasoningEffort 原样透传，不做值映射（对所有模式生效）'
-            )
+            this.getEffortOnlyDescription()
         ];
+    }
+
+    private static getEffortOnlyDescription(): string {
+        return t(
+            'Effort-only: ignore the thinking selection and pass active reasoning levels through as-is without enabling thinking. In Anthropic mode, none/minimal still disable thinking.',
+            '忽略 thinking 选项，原样传递启用档位，不自动开启 thinking；Anthropic 模式下 none/minimal 仍关闭思考。'
+        );
     }
 
     private static getReasoningFormatEnumDescriptions(): string[] {
@@ -1077,6 +1088,11 @@ export class JsonSchemaProvider {
                                 description: this.getUseInstructionsDescription(),
                                 default: false
                             },
+                            useRoleDeveloper: {
+                                type: 'boolean',
+                                description: this.getUseRoleDeveloperDescription(),
+                                default: false
+                            },
                             useWebSocket: {
                                 type: 'boolean',
                                 description: t('Use WebSocket (experimental)', '使用 WebSocket（实验性）'),
@@ -1345,6 +1361,11 @@ export class JsonSchemaProvider {
                                             type: 'boolean',
                                             description: this.getUseInstructionsDescription(),
                                             default: false
+                                        },
+                                        useRoleDeveloper: {
+                                            type: 'boolean',
+                                            description: this.getUseRoleDeveloperDescription(),
+                                            default: false
                                         }
                                     }
                                 },
@@ -1355,6 +1376,12 @@ export class JsonSchemaProvider {
                                             deprecationMessage: t(
                                                 'useInstructions is only effective for openai-responses mode',
                                                 'useInstructions 仅对 openai-responses 模式生效'
+                                            )
+                                        },
+                                        useRoleDeveloper: {
+                                            deprecationMessage: t(
+                                                'useRoleDeveloper is only effective for openai-responses mode',
+                                                'useRoleDeveloper 仅对 openai-responses 模式生效'
                                             )
                                         }
                                     }
@@ -1488,12 +1515,7 @@ export class JsonSchemaProvider {
                                             thinkingFormat: {
                                                 type: 'string',
                                                 enum: ['effort-only'],
-                                                enumDescriptions: [
-                                                    t(
-                                                        'Effort-only: ignore the thinking option and drive reasoning solely by reasoningEffort',
-                                                        '忽略 thinking 配置，仅按 reasoningEffort 驱动推理参数'
-                                                    )
-                                                ],
+                                                enumDescriptions: [this.getEffortOnlyDescription()],
                                                 description: this.getThinkingFormatDescription()
                                             }
                                         }
@@ -1843,6 +1865,11 @@ export class JsonSchemaProvider {
                                 description: this.getUseInstructionsDescription(),
                                 default: false
                             },
+                            useRoleDeveloper: {
+                                type: 'boolean',
+                                description: this.getUseRoleDeveloperDescription(),
+                                default: false
+                            },
                             useWebSocket: {
                                 type: 'boolean',
                                 description: t('Use WebSocket (experimental)', '使用 WebSocket（实验性）'),
@@ -2048,6 +2075,11 @@ export class JsonSchemaProvider {
                                             type: 'boolean',
                                             description: this.getUseInstructionsDescription(),
                                             default: false
+                                        },
+                                        useRoleDeveloper: {
+                                            type: 'boolean',
+                                            description: this.getUseRoleDeveloperDescription(),
+                                            default: false
                                         }
                                     }
                                 },
@@ -2058,6 +2090,12 @@ export class JsonSchemaProvider {
                                             deprecationMessage: t(
                                                 'useInstructions is only effective for openai-responses mode',
                                                 'useInstructions 仅对 openai-responses 模式生效'
+                                            )
+                                        },
+                                        useRoleDeveloper: {
+                                            deprecationMessage: t(
+                                                'useRoleDeveloper is only effective for openai-responses mode',
+                                                'useRoleDeveloper 仅对 openai-responses 模式生效'
                                             )
                                         }
                                     }
@@ -2140,12 +2178,7 @@ export class JsonSchemaProvider {
                                             thinkingFormat: {
                                                 type: 'string',
                                                 enum: ['effort-only'],
-                                                enumDescriptions: [
-                                                    t(
-                                                        'Effort-only: ignore the thinking option and drive reasoning solely by reasoningEffort',
-                                                        '忽略 thinking 配置，仅按 reasoningEffort 驱动推理参数'
-                                                    )
-                                                ],
+                                                enumDescriptions: [this.getEffortOnlyDescription()],
                                                 description: this.getThinkingFormatDescription()
                                             }
                                         }

@@ -1,30 +1,37 @@
 /*---------------------------------------------------------------------------------------------
  *  ZhipuAI (智谱) 配额查询与格式化
- *  订阅限额（quota/limit）+ 账户余额明细（query-customer-account-report）双源组合。
+ *  订阅限额（quota/limit）+ 使用中的加油包列表（boosterPack/orders?tab=ACTIVE）+
+ *  账户余额明细（query-customer-account-report）三源组合。
  *---------------------------------------------------------------------------------------------*/
 
 import { VersionManager } from '../../utils/runtime/versionManager';
 import { StatusLogger } from '../../utils/runtime/statusLogger';
 import { t } from '../../utils/runtime/l10n';
 import { formatCurrency, formatQuotaDateForSlot } from '../common';
+import {
+    buildZhipuBoosterOrdersTable as formatBoosterOrdersTable,
+    buildZhipuDetails,
+    buildZhipuLimitsTable as formatLimitsTable,
+    buildZhipuSummary,
+    getZhipuLiveBoosterUsage,
+    type ZhipuAccountBalance,
+    type ZhipuBoosterOrder,
+    type ZhipuLimit,
+    type ZhipuLiveUsage,
+    type ZhipuUsageSnapshot
+} from '../parsers/zhipuDisplay';
 import { QuotaProviderBase } from './base';
 import type { QuotaQueryResult, QuotaTable } from '../types';
 
-/** 智谱配额限制项（format 与 query 共用，状态栏展示直接复用） */
-export interface ZhipuLimit {
-    type: 'TIME_LIMIT' | 'TOKENS_LIMIT';
-    unit: number;
-    percentage: number;
-    usage?: number;
-    remaining?: number;
-    nextResetTime?: number;
-}
+type ZhipuBoosterUsage = Pick<ZhipuLiveUsage, 'boosterOrders' | 'boosterRemainingQuota' | 'boosterBalances'>;
+
+export type { ZhipuAccountBalance, ZhipuBoosterOrder, ZhipuLimit, ZhipuUsageSnapshot } from '../parsers/zhipuDisplay';
 
 /** 智谱 API 响应 */
 interface ZhipuQuotaLimitResponse {
     code: number;
     msg: string;
-    data: { limits: ZhipuLimit[] };
+    data?: { limits?: unknown[] };
     success: boolean;
 }
 
@@ -42,59 +49,60 @@ interface ZhipuAccountReportResponse {
     success: boolean;
 }
 
-/** 账户余额明细（全人民币，balance 供摘要展示） */
-export interface ZhipuAccountBalance {
-    balance: number;
-    rechargeAmount?: number;
-    giveAmount?: number;
-    totalSpendAmount?: number;
-    availableBalance?: number;
+/** ACTIVE 订单中，仅 inUse 为 true 的订单正在使用。 */
+interface ZhipuBoosterOrdersResponse {
+    code: number;
+    msg: string;
+    data?: Array<{
+        productName?: string | null;
+        inUse?: boolean | null;
+        usedQuota?: number | string | null;
+        totalQuota?: number | string | null;
+        expireTime?: number | string | null;
+    }> | null;
+    success: boolean;
 }
 
-/** fetchZhipuUsage 返回的完整快照（订阅限额 + 账户余额，状态栏与面板格式化共用） */
-export interface ZhipuUsageSnapshot {
-    limits: ZhipuLimit[];
-    account?: ZhipuAccountBalance;
+function toFiniteNumber(value: unknown): number | undefined {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : undefined;
+    }
+    if (typeof value === 'string' && value.trim()) {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : undefined;
+    }
+    return undefined;
 }
 
-/** 订阅限额摘要（如 "64% (88%)"，无代币限额时返回空串） */
-function buildZhipuLimitsSummary(limits: ZhipuLimit[]): string {
-    const tokensLimits = limits.filter(limit => limit.type === 'TOKENS_LIMIT');
-    const weekly = tokensLimits.find(limit => limit.unit === 6);
-    const hourly = tokensLimits.find(limit => limit.unit === 3);
-    const formatRemaining = (limit: ZhipuLimit) => `${100 - (limit.percentage ?? 0)}%`;
-    if (weekly && hourly) {
-        return `${formatRemaining(weekly)} (${formatRemaining(hourly)})`;
-    }
-    if (weekly) {
-        return formatRemaining(weekly);
-    }
-    if (hourly) {
-        return formatRemaining(hourly);
-    }
-    if (tokensLimits.length > 0) {
-        return formatRemaining(tokensLimits[0]);
-    }
-    return '';
+function parseZhipuBoosterExpiry(value: unknown): number | undefined {
+    const timestamp = toFiniteNumber(value);
+    // 保持旧逻辑：无时区的日期字符串按扩展宿主的本地时间解析。
+    const expiresAtMs =
+        timestamp !== undefined ? new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp).getTime()
+        : typeof value === 'string' && value.trim() ? Date.parse(value.trim())
+        : NaN;
+    return Number.isFinite(expiresAtMs) ? expiresAtMs : undefined;
 }
 
-/** 账户余额展示（账户报告的 balance，人民币） */
-function formatZhipuBalance(balance: number): string {
-    return formatCurrency('CNY', balance);
+/** 加油包名称并入单行，避免换行破坏悬停表格。 */
+function normalizeBoosterName(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+    const name = value.replace(/\s+/g, ' ').trim();
+    return name || undefined;
 }
 
-/** 状态栏与面板共用的摘要文本（订阅与余额依次拼接，如 "64% (88%) ¥55.19"，仅余额时 "¥55.19"） */
+const formatZhipuDate = (timestamp: number) => formatQuotaDateForSlot('zhipu', new Date(timestamp));
+
+/** 配置面板摘要。 */
 export function buildZhipuUsageSummary(data: ZhipuUsageSnapshot): string {
-    const parts: string[] = [];
-    const usage = buildZhipuLimitsSummary(data.limits);
-    if (usage) {
-        parts.push(usage);
-    }
-    // 仅在有订阅摘要时隐藏负余额；纯余额场景保留负值
-    if (data.account && (data.account.balance >= 0 || data.limits.length === 0)) {
-        parts.push(formatZhipuBalance(data.account.balance));
-    }
-    return parts.join(' ');
+    return buildZhipuSummary(data, t, 'usage');
+}
+
+/** 状态栏摘要。 */
+export function buildZhipuStatusSummary(data: ZhipuLiveUsage): string {
+    return buildZhipuSummary({ ...data, ...getZhipuLiveBoosterUsage(data) }, t, 'status');
 }
 
 /** 账户余额明细表（存在充值/赠送金额或欠费时显示：横向标题 + 下一行明细，人民币；否则 undefined） */
@@ -122,28 +130,14 @@ export function buildZhipuBalanceTable(account: ZhipuAccountBalance): QuotaTable
     };
 }
 
-/** 窗口标签：unit=3 → 5 小时限额，unit=6 → 每周限额，其余用 defaultLabel */
-function getZhipuLimitLabel(limit: ZhipuLimit, defaultLabel: string): string {
-    if (limit.unit === 3) {
-        return t('Every 5 Hours', '每 5 小时');
-    }
-    if (limit.unit === 6) {
-        return t('Weekly quota', '每周限额');
-    }
-    return defaultLabel;
+/** 使用中的加油包列表。 */
+export function buildZhipuBoosterOrdersTable(orders: ZhipuBoosterOrder[]): QuotaTable {
+    return formatBoosterOrdersTable(orders, t, formatZhipuDate);
 }
 
-/** 订阅限额表（列头与行数据，面板与状态栏共用；对齐/加粗等展示元数据由调用方附加） */
+/** 订阅限额表；对齐和加粗由调用方指定。 */
 export function buildZhipuLimitsTable(limits: ZhipuLimit[]): QuotaTable {
-    return {
-        columns: [t('Window', '限频类型'), t('Quota', '上限值'), t('Remaining', '剩余量'), t('Reset Time', '重置时间')],
-        rows: limits.map(limit => [
-            limit.type === 'TIME_LIMIT' ? t('MCP Monthly', 'MCP每月') : getZhipuLimitLabel(limit, t('Quota', '限额')),
-            limit.type === 'TIME_LIMIT' ? String(limit.usage ?? '-') : '-',
-            limit.type === 'TIME_LIMIT' ? String(limit.remaining ?? '-') : `${100 - (limit.percentage ?? 0)}%`,
-            limit.nextResetTime ? formatQuotaDateForSlot('zhipu', new Date(limit.nextResetTime)) : '-'
-        ])
-    };
+    return formatLimitsTable(limits, t, formatZhipuDate);
 }
 
 /** bigmodel / api.z.ai 双站点请求构建（Authorization 直传 API Key） */
@@ -162,6 +156,37 @@ function buildZhipuRequest(apiKey: string, site: string | undefined, path: strin
     };
 }
 
+function parseZhipuLimit(value: unknown): ZhipuLimit | undefined {
+    if (value === null || typeof value !== 'object') {
+        return undefined;
+    }
+    const {
+        type,
+        unit: rawUnit,
+        percentage: rawPercentage,
+        usage,
+        remaining: rawRemaining,
+        nextResetTime
+    } = value as Record<string, unknown>;
+    if (type !== 'TIME_LIMIT' && type !== 'TOKENS_LIMIT' && type !== 'CREDIT_LIMIT') {
+        return undefined;
+    }
+    const unit = toFiniteNumber(rawUnit);
+    const percentage = toFiniteNumber(rawPercentage);
+    const remaining = toFiniteNumber(rawRemaining);
+    if (unit === undefined || (percentage === undefined && (type !== 'TIME_LIMIT' || remaining === undefined))) {
+        return undefined;
+    }
+    return {
+        type,
+        unit,
+        percentage: percentage ?? 0,
+        usage: toFiniteNumber(usage),
+        remaining,
+        nextResetTime: toFiniteNumber(nextResetTime)
+    };
+}
+
 class ZhipuQuotaProvider extends QuotaProviderBase<ZhipuLimit[]> {
     protected readonly providerKey = 'zhipu';
 
@@ -170,18 +195,20 @@ class ZhipuQuotaProvider extends QuotaProviderBase<ZhipuLimit[]> {
     }
 
     protected parseAndValidate(payload: unknown, response: Response): ZhipuLimit[] {
-        const parsedResponse = payload as ZhipuQuotaLimitResponse;
+        const parsedResponse = payload as ZhipuQuotaLimitResponse | null;
 
-        if (!response.ok || !parsedResponse.success || parsedResponse.code !== 200) {
-            throw new Error(parsedResponse.msg || `HTTP ${response.status}`);
+        if (!response.ok || parsedResponse?.success !== true || parsedResponse.code !== 200) {
+            throw new Error(parsedResponse?.msg || `HTTP ${response.status}`);
         }
 
-        const limits = parsedResponse.data?.limits ?? [];
-        if (limits.length === 0) {
-            throw new Error(t('No remaining quota data was returned.', '未获取到剩余额度数据'));
+        const rawLimits: unknown = parsedResponse.data?.limits;
+        if (Array.isArray(rawLimits)) {
+            const limits = rawLimits.map(parseZhipuLimit).filter(limit => limit !== undefined);
+            if (rawLimits.length === 0 || limits.length > 0) {
+                return limits;
+            }
         }
-
-        return limits;
+        throw new Error(t('Invalid quota limits response.', '限额查询响应格式错误'));
     }
 
     protected format(limits: ZhipuLimit[], lastUpdated: string): QuotaQueryResult {
@@ -204,9 +231,6 @@ class ZhipuBalanceProvider extends QuotaProviderBase<ZhipuAccountBalance> {
         }
 
         // 报告中部分金额字段可能为 null（如 frozenBalance 的科学计数法 0、todaySpendAmount）
-        const toFiniteNumber = (value: number | undefined): number | undefined =>
-            typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-
         const balance = toFiniteNumber(parsedResponse.data?.balance);
         if (balance === undefined) {
             throw new Error(t('No balance data was returned.', '未获取到余额数据'));
@@ -226,50 +250,120 @@ class ZhipuBalanceProvider extends QuotaProviderBase<ZhipuAccountBalance> {
     }
 }
 
+class ZhipuBoosterOrdersProvider extends QuotaProviderBase<ZhipuBoosterUsage> {
+    protected readonly providerKey = 'zhipu';
+
+    protected buildRequest(apiKey: string, site: string | undefined): { url: string; init: RequestInit } {
+        return buildZhipuRequest(apiKey, site, '/api/biz/boosterPack/orders?tab=ACTIVE');
+    }
+
+    protected parseAndValidate(payload: unknown, response: Response): ZhipuBoosterUsage {
+        const parsedResponse = payload as ZhipuBoosterOrdersResponse | null;
+
+        if (!response.ok || parsedResponse?.success !== true || parsedResponse.code !== 200) {
+            throw new Error(parsedResponse?.msg || `HTTP ${response.status}`);
+        }
+        if (parsedResponse.data === null) {
+            return { boosterOrders: [] };
+        }
+        if (!Array.isArray(parsedResponse.data)) {
+            throw new Error(t('Invalid booster pack orders response.', '加油包订单响应格式错误'));
+        }
+
+        const boosterOrders: ZhipuBoosterOrder[] = [];
+        const boosterBalances: NonNullable<ZhipuBoosterUsage['boosterBalances']> = [];
+        for (const raw of parsedResponse.data) {
+            const usedQuota = toFiniteNumber(raw?.usedQuota);
+            const totalQuota = toFiniteNumber(raw?.totalQuota);
+            const quota = totalQuota !== undefined && totalQuota >= 0 ? totalQuota : undefined;
+            const remainingQuota =
+                usedQuota !== undefined && usedQuota >= 0 && quota !== undefined ?
+                    Math.max(0, quota - usedQuota)
+                :   undefined;
+            const expiresAtMs = parseZhipuBoosterExpiry(raw?.expireTime);
+            const productName = normalizeBoosterName(raw?.productName);
+            if (remainingQuota !== undefined) {
+                boosterBalances.push({ remainingQuota, expiresAtMs });
+            }
+            if (raw?.inUse === true && (quota !== undefined || expiresAtMs !== undefined)) {
+                boosterOrders.push({ productName, totalQuota: quota, remainingQuota, expiresAtMs });
+            }
+        }
+        if (parsedResponse.data.length && !boosterOrders.length && !boosterBalances.length) {
+            throw new Error(t('Invalid booster pack orders response.', '加油包订单响应格式错误'));
+        }
+        return { boosterOrders, boosterBalances };
+    }
+
+    protected format(usage: ZhipuBoosterUsage, lastUpdated: string): QuotaQueryResult {
+        return formatZhipuUsage({ limits: [], ...usage }, lastUpdated);
+    }
+}
+
 // ============= 格式化 =============
 
-/** 面板格式化：订阅限额表在前，存在可显示余额明细时追加余额表（类 kimi 订阅+加油包模式） */
+/** 面板格式化：订阅限额表在前，随后追加加油包与账户余额明细 */
 export function formatZhipuUsage(data: ZhipuUsageSnapshot, lastUpdated: string): QuotaQueryResult {
     const tables: QuotaTable[] = [];
     if (data.limits.length > 0) {
         tables.push(buildZhipuLimitsTable(data.limits));
+    }
+    if (data.boosterOrders?.length) {
+        tables.push(buildZhipuBoosterOrdersTable(data.boosterOrders));
     }
     const balanceTable = data.account ? buildZhipuBalanceTable(data.account) : undefined;
     if (balanceTable) {
         tables.push(balanceTable);
     }
 
+    const details = buildZhipuDetails(data, t);
     return {
         metricType: data.limits.length > 0 ? 'usage' : 'balance',
-        summary: buildZhipuUsageSummary(data) || '-',
+        summary: buildZhipuUsageSummary(data),
         tables,
+        ...(details.length ? { details } : {}),
         lastUpdated
     };
 }
 
 // ============= 查询出口 =============
 
+const BOOSTER_ORDERS_DEADLINE_MS = 3_000;
 const zhipuProvider = new ZhipuQuotaProvider();
 const zhipuBalanceProvider = new ZhipuBalanceProvider();
+const zhipuBoosterOrdersProvider = new ZhipuBoosterOrdersProvider();
 
-/** 双源组合查询：订阅限额与账户余额并行；任一成功即返回，全部失败抛订阅查询错误 */
-export async function fetchZhipuUsage(apiKey: string, site: string | undefined): Promise<ZhipuUsageSnapshot> {
-    const [limitsResult, accountResult] = await Promise.allSettled([
+/** 三源并行查询；配额请求失败时仅使用已查到的账户或加油包数据。 */
+export async function fetchZhipuUsage(apiKey: string, site: string | undefined): Promise<ZhipuLiveUsage> {
+    const [limitsResult, accountResult, boosterOrdersResult] = await Promise.allSettled([
         zhipuProvider.fetch(apiKey, site),
-        zhipuBalanceProvider.fetch(apiKey, site)
+        zhipuBalanceProvider.fetch(apiKey, site),
+        site === 'api.z.ai' ?
+            Promise.resolve({ boosterOrders: [] })
+        :   zhipuBoosterOrdersProvider.fetch(apiKey, site, BOOSTER_ORDERS_DEADLINE_MS)
     ]);
+    if (limitsResult.status === 'rejected') {
+        StatusLogger.debug(`[Zhipu] Plan quota query failed: ${String(limitsResult.reason)}`);
+    }
     if (accountResult.status === 'rejected') {
-        // 余额失败静默降级（不影响订阅展示），仅留日志排查"余额不显示"类反馈
         StatusLogger.debug(`[Zhipu] Balance query failed: ${String(accountResult.reason)}`);
     }
+    if (boosterOrdersResult.status === 'rejected') {
+        StatusLogger.debug(`[Zhipu] Booster pack orders query failed: ${String(boosterOrdersResult.reason)}`);
+    }
+    const limits = limitsResult.status === 'fulfilled' ? limitsResult.value : [];
     const account = accountResult.status === 'fulfilled' ? accountResult.value : undefined;
-    if (limitsResult.status === 'fulfilled') {
-        return { limits: limitsResult.value, account };
+    const booster =
+        boosterOrdersResult.status === 'fulfilled' ? getZhipuLiveBoosterUsage(boosterOrdersResult.value) : {};
+    const hasBoosterUsage = (booster.boosterOrders?.length ?? 0) > 0 || booster.boosterRemainingQuota !== undefined;
+    if (limitsResult.status === 'rejected' && !account && !hasBoosterUsage) {
+        throw limitsResult.reason;
     }
-    if (account) {
-        return { limits: [], account };
-    }
-    throw limitsResult.reason;
+    return {
+        limits,
+        ...booster,
+        account
+    };
 }
 
 export const queryZhipuQuota = async (

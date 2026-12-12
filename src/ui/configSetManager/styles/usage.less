@@ -177,3 +177,30 @@
 .csm-slot-usage-entry .csm-slot-usage-tables {
     margin-top: 6px;
 }
+
+.csm-slot-usage-table-details {
+    display: grid;
+    gap: 3px;
+    padding: 6px;
+    color: var(--vscode-descriptionForeground);
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.csm-stepfun-usage {
+    min-width: 0;
+
+    .csm-slot-usage-titlewrap {
+        flex-wrap: wrap;
+    }
+
+    .csm-slot-usage-summary,
+    .csm-slot-usage-details,
+    .csm-slot-usage-error,
+    .csm-slot-usage-table th,
+    .csm-slot-usage-table td:not(.csm-slot-usage-table-cell-center, .csm-slot-usage-table-cell-value) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

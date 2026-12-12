@@ -142,6 +142,18 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
             }
             return;
         }
+        case 'slotActivation': {
+            const slot = state.states.flatMap(provider => provider.slots).find(entry => entry.slot === msg.slot);
+            if (slot) {
+                slot.activationStatus = msg.unknown ? 'unknown' : undefined;
+                slot.switchMode = msg.switchMode;
+                for (const row of slot.rows) {
+                    row.isActive = row.id === msg.activeId;
+                }
+                render();
+            }
+            return;
+        }
         case 'cliProviders':
             state.cliProviders = msg.cliProviders;
             render();

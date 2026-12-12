@@ -175,6 +175,9 @@ export function renderQuotaTable(table: QuotaTable): string {
     for (const row of table.rows) {
         md += `| ${row.map((cell, i) => (bold.has(i) ? `**${cell}**` : cell)).join(' | ')} |\n`;
     }
+    if (table.details?.length) {
+        md += `\n${table.details.join('  \n')}\n`;
+    }
     return md;
 }
 

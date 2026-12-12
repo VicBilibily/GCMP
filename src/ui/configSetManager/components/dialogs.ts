@@ -34,6 +34,11 @@ export function renderDeleteDialog(slotState: SlotState, row: ConfigSetRow): voi
                 'It is currently active. Both its saved and active API keys will be removed.',
                 '此配置当前正在使用，删除后将清除其保存和生效的 API Key。'
             )
+        : slotState.activationStatus === 'unknown' ?
+            t(
+                'If this configuration is active, its active API key will also be removed.',
+                '若此配置正在使用，其生效的 API Key 也会被清除。'
+            )
         :   t('This will also remove its stored API key.', '这也会删除它保存的 API Key。');
 
     const overlay = el('div', 'csm-restore-overlay csm-delete-overlay');

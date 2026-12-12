@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { IMAGE_UNAVAILABLE_PLACEHOLDER, UNSUPPORTED_IMAGE_PLACEHOLDER } from '../../imagePlaceholder';
+import { CustomDataPartMimeTypes } from '../../types';
 
 const require = createRequire(import.meta.url);
 const NodeModule = require('node:module') as {
@@ -578,4 +579,119 @@ test('Chat 空工具图片明确说明无法投递且不产生图片消息', asy
         { capabilities: { imageInput: true } } as never
     );
     assert.deepEqual(result, [{ role: 'tool', tool_call_id: 'view-empty', content: UNSUPPORTED_IMAGE_PLACEHOLDER }]);
+});
+
+function encodeMarkerForTest(modelId: string, marker: Record<string, unknown>): Uint8Array {
+    return new TextEncoder().encode(
+        `${modelId}\\json:${Buffer.from(JSON.stringify(marker), 'utf-8').toString('base64url')}`
+    );
+}
+
+for (const partialHistory of [false, true]) {
+    test(`Chat marker 并行调用全部应答后才回传图片与普通消息（部分保留=${partialHistory}）`, async () => {
+        const { OpenAIChatMessageConverter } = await getConverterModule();
+        const converter = new OpenAIChatMessageConverter({ provider: 'openai' } as never);
+        const marker = new MockDataPart(
+            encodeMarkerForTest('vision', {
+                extension: 'vicanent.gcmp',
+                provider: 'openai',
+                modelId: 'vision',
+                sdkMode: 'openai',
+                sessionId: 'session-1',
+                responseId: 'response-1',
+                toolCalls: [
+                    { id: 'view-1', name: 'capture', argumentsJson: '{}' },
+                    { id: 'view-2', name: 'capture', argumentsJson: '{}' }
+                ]
+            }),
+            CustomDataPartMimeTypes.StatefulMarker
+        );
+        const history = [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [...(partialHistory ? [new MockToolCallPart('view-1', 'capture', {})] : []), marker]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [new MockToolResultPart('view-1', [new MockDataPart(Uint8Array.from([1]), 'image/png')])]
+            },
+            { role: vscodeMock.LanguageModelChatMessageRole.User, content: [new MockTextPart('follow-up')] },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [new MockToolResultPart('view-2', [new MockTextPart('done')])]
+            }
+        ];
+        const snapshot = JSON.stringify(history);
+        const result = converter.convertMessagesToOpenAI(
+            history as never,
+            { capabilities: { imageInput: true } } as never
+        );
+
+        assert.deepEqual(result, [
+            {
+                role: 'assistant',
+                content: null,
+                tool_calls: [
+                    { id: 'view-1', type: 'function', function: { name: 'capture', arguments: '{}' } },
+                    { id: 'view-2', type: 'function', function: { name: 'capture', arguments: '{}' } }
+                ]
+            },
+            { role: 'tool', tool_call_id: 'view-1', content: '[Image]' },
+            { role: 'tool', tool_call_id: 'view-2', content: 'done' },
+            {
+                role: 'user',
+                content: [
+                    { type: 'text', text: 'Images associated with tool call "view-1":' },
+                    { type: 'image_url', image_url: { url: 'data:image/png;base64,AQ==' } }
+                ]
+            },
+            { role: 'user', content: 'follow-up' }
+        ]);
+        assert.equal(JSON.stringify(history), snapshot);
+    });
+}
+
+test('Chat 从 marker 重建被 stateful 增量剥离的 tool_calls，避免孤立 tool 消息', async () => {
+    const { OpenAIChatMessageConverter } = await getConverterModule();
+    const converter = new OpenAIChatMessageConverter({ provider: 'moonshot' } as never);
+    const marker = new MockDataPart(
+        encodeMarkerForTest('kimi-k3', {
+            extension: 'vicanent.gcmp',
+            provider: 'moonshot',
+            modelId: 'kimi-k3',
+            sdkMode: 'openai',
+            sessionId: 'session-1',
+            responseId: 'response-1',
+            toolCalls: [{ id: 'call_probe_1', name: 'powershell', argumentsJson: '{"command":"Get-Date"}' }]
+        }),
+        CustomDataPartMimeTypes.StatefulMarker
+    );
+
+    const result = converter.convertMessagesToOpenAI([
+        { role: vscodeMock.LanguageModelChatMessageRole.Assistant, content: [marker] },
+        {
+            role: vscodeMock.LanguageModelChatMessageRole.User,
+            content: [new MockToolResultPart('call_probe_1', 'ok')]
+        }
+    ] as never);
+
+    assert.deepEqual(
+        result.filter(message => message.role === 'assistant'),
+        [
+            {
+                role: 'assistant',
+                content: null,
+                tool_calls: [
+                    {
+                        id: 'call_probe_1',
+                        type: 'function',
+                        function: { name: 'powershell', arguments: '{"command":"Get-Date"}' }
+                    }
+                ]
+            }
+        ]
+    );
+    assert.deepEqual(result.filter(message => message.role === 'tool'), [
+        { role: 'tool', tool_call_id: 'call_probe_1', content: 'ok' }
+    ]);
 });

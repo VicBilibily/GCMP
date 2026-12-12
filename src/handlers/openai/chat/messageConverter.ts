@@ -3,8 +3,8 @@ import OpenAI from 'openai';
 import type { ModelConfig } from '../../../types/sharedTypes';
 import { Logger } from '../../../utils/runtime/logger';
 import { sanitizeToolSchema } from '../../../utils/text/schemaSanitizer';
-import { decodeStatefulMarker } from '../../stateful/statefulMarker';
-import { shouldInjectReasoningPlaceholder } from '../../reasoningPlaceholder';
+import { decodeStatefulMarker, getReplayableToolCalls } from '../../stateful/statefulMarker';
+import { REASONING_PLACEHOLDER_TEXT, shouldInjectReasoningPlaceholder } from '../../reasoningPlaceholder';
 import { GCMP_SYSTEM_MESSAGE_NAME, isStatefulMarkerMimeType } from '../../types';
 import type { OpenAIProviderContext } from '../shared/providerContext';
 import { isImageMimeType, isImageMimeCategory, createDataUrl } from '../shared/images';
@@ -84,20 +84,18 @@ export class OpenAIChatMessageConverter {
                 flushPendingUserMessages();
                 pendingToolCallIds.clear();
             }
-            if (isAssistantMessage) {
-                for (const part of message.content) {
-                    if (part instanceof vscode.LanguageModelToolCallPart) {
-                        pendingToolCallIds.add(part.callId);
-                    }
-                }
-            }
 
             for (const convertedPart of Array.isArray(convertedMessage) ? convertedMessage : [convertedMessage]) {
                 if (isUserResultMessage && convertedPart.role === 'user') {
                     pendingUserMessages.push(convertedPart);
                 } else {
                     result.push(convertedPart);
-                    if (convertedPart.role === 'tool') {
+                    if (convertedPart.role === 'assistant') {
+                        // 以实际输出为准，包含从 marker 恢复的工具调用。
+                        for (const call of convertedPart.tool_calls ?? []) {
+                            pendingToolCallIds.add(call.id);
+                        }
+                    } else if (convertedPart.role === 'tool') {
                         pendingToolCallIds.delete(convertedPart.tool_call_id);
                     }
                 }
@@ -348,6 +346,26 @@ export class OpenAIChatMessageConverter {
             }
         }
 
+        // stateful 增量历史只带 marker + tool 消息，assistant 的 tool_calls 被剥离；
+        // 从 marker 重建，避免出现没有对应 assistant tool_call 的 tool 消息。
+        for (const call of getReplayableToolCalls(message.content, {
+            provider: this.provider,
+            sdkMode: 'openai'
+        })) {
+            if (seenCallIds.has(call.id)) {
+                continue;
+            }
+            seenCallIds.add(call.id);
+            toolCalls.push({
+                id: call.id,
+                type: 'function',
+                function: {
+                    name: call.name,
+                    arguments: call.argumentsJson
+                }
+            });
+        }
+
         // 从消息中提取思考内容（若存在），用于兼容部分网关/模型的上下文传递。
         for (const part of message.content) {
             if (part instanceof vscode.LanguageModelThinkingPart) {
@@ -370,7 +388,7 @@ export class OpenAIChatMessageConverter {
                 thinkingContent = markerReasoning.completeThinking;
                 Logger.trace(`Restored reasoning_content from StatefulMarker: ${thinkingContent.length} chars`);
             } else if (shouldInjectReasoningPlaceholder({ providerKey: this.provider, modelConfig })) {
-                thinkingContent = ' '; // 保底占位，避免兼容接口因为字段缺失直接报错
+                thinkingContent = REASONING_PLACEHOLDER_TEXT; // 保底占位，避免兼容接口因为字段缺失直接报错
                 Logger.trace('StatefulMarker thinking not found, using placeholder to fill reasoning_content');
             }
         }

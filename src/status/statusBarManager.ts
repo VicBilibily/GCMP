@@ -18,6 +18,7 @@ import {
     createMiniMaxStatusBar,
     createMoonshotStatusBar,
     createOpenCodeStatusBar,
+    createStepFunStatusBar,
     createZhipuStatusBar
 } from './quotaStatusBarRegistry';
 
@@ -64,6 +65,8 @@ export class StatusBarManager {
     static clinepass: IStatusBar | undefined;
     /** CommandCode 用量查询状态栏 */
     static commandcode: IStatusBar | undefined;
+    /** StepFun Step Plan 用量查询状态栏 */
+    static stepfun: IStatusBar | undefined;
     /** Compatible 提供商状态栏 */
     static compatible: ICompatibleStatusBar | undefined;
     /** Token 用量统计状态栏 */
@@ -131,6 +134,10 @@ export class StatusBarManager {
         const commandcodeStatusBar = createCommandCodeStatusBar();
         this.registerStatusBar('commandcode', commandcodeStatusBar);
 
+        // 创建并注册 StepFun Step Plan 状态栏
+        const stepfunStatusBar = createStepFunStatusBar();
+        this.registerStatusBar('stepfun', stepfunStatusBar);
+
         // 创建并注册 Compatible 提供商状态栏
         const compatibleStatusBar = new CompatibleStatusBar();
         this.registerStatusBar('compatible', compatibleStatusBar);
@@ -183,6 +190,9 @@ export class StatusBarManager {
                 break;
             case 'commandcode':
                 this.commandcode = statusBar;
+                break;
+            case 'stepfun':
+                this.stepfun = statusBar;
                 break;
             case 'compatible':
                 this.compatible = statusBar as ICompatibleStatusBar;
@@ -338,6 +348,8 @@ export class StatusBarManager {
         this.grok = undefined;
         this.opencode = undefined;
         this.clinepass = undefined;
+        this.commandcode = undefined;
+        this.stepfun = undefined;
         this.compatible = undefined;
         this.tokenUsage = undefined;
     }

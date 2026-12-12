@@ -3,6 +3,23 @@ import type { BalanceQueryItem } from '../../../quota/compatible/balanceQuery';
 import type { QuotaTable } from '../../../quota/types';
 import { buildOpenCodeUsageSummary } from '../../../quota/parsers/opencodeUsage';
 import { isKimiMonthlyCapEnabled } from '../../../quota/parsers/kimiUsageParser';
+import {
+    formatMiniMaxQuotaRemaining,
+    formatMiniMaxQuotaSummary,
+    formatMiniMaxQuotaWindowLabel
+} from '../../../quota/parsers/minimaxDisplay';
+import {
+    buildStepFunBalanceTable,
+    buildStepFunDetails,
+    buildStepFunLimitsTable,
+    buildStepFunSummary
+} from '../../../quota/parsers/stepfunDisplay';
+import {
+    buildZhipuBoosterOrdersTable,
+    buildZhipuDetails,
+    buildZhipuLimitsTable,
+    buildZhipuSummary
+} from '../../../quota/parsers/zhipuDisplay';
 import { createElement } from '../../utils';
 import { t as translateCurrent } from '../utils';
 
@@ -41,7 +58,11 @@ function amount(value: number | undefined, currency: string, translate: Translat
     return `${Number.isInteger(value) ? value : value.toFixed(2)} ${currency}`;
 }
 
-function dateText(timestamp: number, separator?: string): string {
+function dateText(
+    timestamp: number,
+    separator?: string,
+    display?: { timeZone?: string; includeYear?: boolean }
+): string {
     if (!Number.isFinite(timestamp) || !Number.isFinite(new Date(timestamp).getTime())) {
         return '-';
     }
@@ -53,7 +74,8 @@ function dateText(timestamp: number, separator?: string): string {
             hour: '2-digit',
             minute: '2-digit',
             second: '2-digit',
-            hourCycle: 'h23'
+            hourCycle: 'h23',
+            timeZone: display?.timeZone
         };
         const locale = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || undefined;
         const formatter = new Intl.DateTimeFormat(locale, options);
@@ -62,7 +84,8 @@ function dateText(timestamp: number, separator?: string): string {
         }
         const parts = formatter.formatToParts(timestamp);
         const part = (name: Intl.DateTimeFormatPartTypes) => parts.find(value => value.type === name)?.value ?? '';
-        return `${part('month')}${separator}${part('day')} ${part('hour')}:${part('minute')}`;
+        const year = display?.includeYear ? `${part('year')}${separator}` : '';
+        return `${year}${part('month')}${separator}${part('day')} ${part('hour')}:${part('minute')}`;
     } catch {
         return new Date(timestamp).toISOString();
     }
@@ -270,15 +293,7 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
         }
         case 'minimax-token': {
             const { limits } = snapshot.data;
-            const weekly = limits.filter(limit => limit.limitType === 'weekly').map(limit => limit.remaining);
-            const hourly = limits.filter(limit => limit.limitType === '5h').map(limit => limit.remaining);
-            section.text =
-                weekly.length ? `${Math.min(...weekly)}%`
-                : hourly.length ? `${Math.min(...hourly)}%`
-                : '-';
-            if (weekly.length && hourly.length) {
-                section.text += ` (${Math.min(...hourly)}%)`;
-            }
+            section.text = formatMiniMaxQuotaSummary(limits);
             section.tables = [
                 {
                     columns: [
@@ -287,10 +302,8 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
                         translate('Reset Time', '重置时间')
                     ],
                     rows: limits.map(limit => [
-                        limit.limitType === '5h' ?
-                            translate('Every 5 Hours', '每 5 小时')
-                        :   translate('Weekly quota', '每周限额'),
-                        `${limit.remaining}%`,
+                        formatMiniMaxQuotaWindowLabel(limit, translate),
+                        formatMiniMaxQuotaRemaining(limit.remaining),
                         limit.resetTime ? dateText(limit.resetTime, '-') : '-'
                     ]),
                     align: ['left', 'right', 'center'],
@@ -483,37 +496,19 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
             break;
         }
         case 'zhipu': {
-            const { limits, account } = snapshot.data;
-            const tokens = limits.filter(limit => limit.type === 'TOKENS_LIMIT');
-            const weekly = tokens.find(limit => limit.unit === 6);
-            const hourly = tokens.find(limit => limit.unit === 3);
-            const remaining = (percentage: number) => `${100 - (percentage ?? 0)}%`;
-            section.text =
-                weekly && hourly ? `${remaining(weekly.percentage)} (${remaining(hourly.percentage)})`
-                : tokens.length ? remaining((weekly ?? hourly ?? tokens[0]).percentage)
-                : '';
-            if (account && (account.balance >= 0 || !limits.length)) {
-                section.text = [section.text, `\u00a5${account.balance.toFixed(2)}`].filter(Boolean).join(' ');
-            }
+            const { limits, boosterOrders, account } = snapshot.data;
+            const timeZone = document.documentElement.dataset?.hostTimeZone;
+            const formatDate = (timestamp: number) => dateText(timestamp, '-', { timeZone });
+            section.text = buildZhipuSummary(snapshot.data, translate, 'usage');
+            section.details = buildZhipuDetails(snapshot.data, translate);
             if (limits.length) {
                 section.tables.push({
-                    columns: [
-                        translate('Window', '限频类型'),
-                        translate('Quota', '上限值'),
-                        translate('Remaining', '剩余量'),
-                        translate('Reset Time', '重置时间')
-                    ],
-                    rows: limits.map(limit => [
-                        limit.type === 'TIME_LIMIT' ? translate('MCP Monthly', 'MCP每月')
-                        : limit.unit === 3 ? translate('Every 5 Hours', '每 5 小时')
-                        : limit.unit === 6 ? translate('Weekly quota', '每周限额')
-                        : translate('Quota', '限额'),
-                        limit.type === 'TIME_LIMIT' ? String(limit.usage ?? '-') : '-',
-                        limit.type === 'TIME_LIMIT' ? String(limit.remaining ?? '-') : remaining(limit.percentage),
-                        limit.nextResetTime ? dateText(limit.nextResetTime, '-') : '-'
-                    ]),
+                    ...buildZhipuLimitsTable(limits, translate, formatDate),
                     align: ['left', 'right', 'right', 'right']
                 });
+            }
+            if (boosterOrders?.length) {
+                section.tables.push(buildZhipuBoosterOrdersTable(boosterOrders, translate, formatDate));
             }
             if (
                 account &&
@@ -536,6 +531,34 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
                     ],
                     align: ['right', 'right', 'right', 'right']
                 });
+            }
+            break;
+        }
+        case 'stepfun': {
+            const { plan, account } = snapshot.data;
+            const timeZone = document.documentElement.dataset?.hostTimeZone;
+            section.text = buildStepFunSummary(snapshot.data);
+            if (plan && plan.creditBuckets.length > 0) {
+                section.tables.push({
+                    ...buildStepFunLimitsTable(plan, translate, date => dateText(date.getTime(), '-', { timeZone })),
+                    align: ['center', 'right', 'right', 'center'],
+                    boldColumns: [0]
+                });
+            }
+            const balanceTable = account ? buildStepFunBalanceTable(account, translate) : undefined;
+            if (balanceTable) {
+                section.tables.push(balanceTable);
+            }
+            const details = buildStepFunDetails({ plan, account }, translate, {
+                includePlanName: true,
+                formatExpiry: timestamp => dateText(timestamp, '/', { timeZone, includeYear: true })
+            });
+            if (details.length) {
+                section.details = details;
+            }
+            // 无任何可展示内容（无额度桶、无余额明细、无补充说明）时不生成空区块
+            if (section.tables.length === 0 && section.text === '-' && !section.details?.length) {
+                return undefined;
             }
             break;
         }
@@ -657,6 +680,9 @@ function appendTable(parent: HTMLElement, data: QuotaTable, rowUpdates?: string[
     }
     table.append(head, body);
     parent.appendChild(table);
+    for (const detail of data.details ?? []) {
+        parent.appendChild(createElement('div', 'request-balance-table-detail', { textContent: detail }));
+    }
 }
 
 export function createRequestBalance(balance: RequestBalanceLog | null | undefined): HTMLElement | undefined {
@@ -682,9 +708,9 @@ export function createRequestBalance(balance: RequestBalanceLog | null | undefin
     for (const section of sections) {
         const group = createElement(
             'section',
-            section.balanceItems ?
-                'request-balance-section request-balance-section-compatible'
-            :   'request-balance-section'
+            section.balanceItems ? 'request-balance-section request-balance-section-compatible'
+            : section.id === 'stepfun' ? 'request-balance-section request-balance-section-stepfun'
+            : 'request-balance-section'
         );
         for (const table of section.tables) {
             appendTable(group, table, section.rowUpdates);

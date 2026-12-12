@@ -23,6 +23,21 @@
             }
         },
         {
+            "id": "glm-5.4-go",
+            "name": "GLM-5.4 (Go)",
+            "model": "glm-5.4",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "tooltip": "OpenCode Go 套餐 — GLM-5.4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [1.4, 4.4, 0.26]
+        },
+        {
             "id": "glm-5.3-flash-go",
             "name": "GLM-5.3-Flash (Go)",
             "model": "glm-5.3-flash",
@@ -47,20 +62,6 @@
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
             "reasoningEffort": ["high", "max", "low"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": [1.4, 4.4, 0.26]
-        },
-        {
-            "id": "glm-5.2-go",
-            "name": "GLM-5.2 (Go)",
-            "model": "glm-5.2",
-            "sdkMode": "openai-sse",
-            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-            "tooltip": "OpenCode Go 套餐 - 智谱 GLM-5.2 是面向长任务时代的旗舰模型，Go 套餐可用 256K 上下文。",
-            "maxInputTokens": 224000,
-            "maxOutputTokens": 32000,
-            "reasoningEffort": ["high", "max", "none"],
-            "thinkingFormat": "object-none",
             "capabilities": { "toolCalling": true, "imageInput": false },
             "tokenPricing": [1.4, 4.4, 0.26]
         },
@@ -118,34 +119,6 @@
             "reasoningEffort": ["max", "high", "low"],
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [3, 15, 0.3]
-        },
-        {
-            "id": "kimi-k2.7-code-go",
-            "name": "Kimi-K2.7-Code (Go)",
-            "model": "kimi-k2.7-code",
-            "sdkMode": "openai-sse",
-            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-            "tooltip": "OpenCode Go 套餐 - 月之暗面 Kimi K2.7 Code。",
-            "maxInputTokens": 224000,
-            "maxOutputTokens": 32000,
-            "extraBody": { "thinking": { "type": "enabled" } },
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [0.95, 4.0, 0.19]
-        },
-        {
-            "id": "longcat-2.0-go",
-            "name": "LongCat-2.0 (Go)",
-            "model": "longcat-2.0",
-            "sdkMode": "openai-sse",
-            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-            "tooltip": "OpenCode Go 套餐 - LongCat-2.0，高性能 Agentic 模型，1M 上下文。",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "thinking": ["enabled", "disabled"],
-            "thinkingFormat": "object",
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": [0.3, 1.2, 0.006]
         },
         {
             "id": "mimo-v2.6-pro-go",
@@ -335,21 +308,6 @@
             }
         },
         {
-            "id": "hy4-preview-go",
-            "name": "Hy4 Preview (Go)",
-            "model": "hy4-preview",
-            "sdkMode": "openai-sse",
-            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-            "tooltip": "OpenCode Go 套餐 - 腾讯混元 Hy4 Preview。",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "thinking": ["enabled", "disabled"],
-            "thinkingFormat": "object",
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": [0.834, 2.501, 0.042]
-        },
-        {
             "id": "hy4-go",
             "name": "Hy4 (Go)",
             "model": "hy4",
@@ -365,18 +323,19 @@
             "tokenPricing": [0.834, 2.501, 0.042]
         },
         {
-            "id": "hy3-go",
-            "name": "Hy3 (Go)",
-            "model": "hy3",
-            "sdkMode": "openai-sse",
+            "id": "hy4-flash-go",
+            "name": "Hy4-Flash (Go)",
+            "model": "hy4-flash",
             "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-            "tooltip": "OpenCode Go 套餐 - 腾讯混元 Hy3，MoE 架构，256K 上下文，快慢思考融合的 Agent 模型。",
-            "maxInputTokens": 192000,
+            "tooltip": "OpenCode Go 套餐 — Hy4-Flash。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "thinking": ["enabled", "disabled"],
-            "thinkingFormat": "object",
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": [0.14, 0.58, 0.035]
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "reasoningEffort": ["high", "none"],
+            "thinkingFormat": "effort-none",
+            "tokenPricing": [0.07, 0.281, 0.003]
         },
         {
             "id": "gpt-6-luna-go",
@@ -446,18 +405,63 @@
             "tokenPricing": [4, 20, 0.2]
         },
         {
-            "id": "step-5-preview-go",
-            "name": "Step-5-Preview (Go)",
-            "model": "step-5-preview",
+            "id": "step-5-go",
+            "name": "Step-5 (Go)",
+            "model": "step-5",
             "baseUrl": "https://opencode.ai/inference/go/openai/v1",
-            "tooltip": "OpenCode Go 套餐 — Step-5-Preview。",
+            "tooltip": "OpenCode Go 套餐 — Step-5。",
             "sdkMode": "openai-sse",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["low", "medium", "high"],
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [1, 2.7, 0.1]
+        },
+        {
+            "id": "qwen4-max-go",
+            "name": "Qwen4-Max (Go)",
+            "model": "qwen4-max",
+            "baseUrl": "https://opencode.ai/inference/go/anthropic",
+            "tooltip": "OpenCode Go 套餐 — Qwen4-Max。",
+            "sdkMode": "anthropic",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "reasoningEffort": ["xhigh", "high", "low"],
+            "reasoningDefault": "xhigh",
+            "tokenPricing": [1.5, 4.5, 0.075, 1.875]
+        },
+        {
+            "id": "longcat-2.5-go",
+            "name": "LongCat-2.5 (Go)",
+            "model": "longcat-2.5",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "tooltip": "OpenCode Go 套餐 — LongCat-2.5。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "thinking": ["enabled", "disabled"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "thinkingFormat": "object",
+            "tokenPricing": [0.3, 1.2, 0.006]
+        },
+        {
+            "id": "minimax-m4-go",
+            "name": "MiniMax-M4 (Go)",
+            "model": "minimax-m4",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "tooltip": "OpenCode Go 套餐 — MiniMax-M4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.8, 3.1, 0.05]
         }
     ]
 }

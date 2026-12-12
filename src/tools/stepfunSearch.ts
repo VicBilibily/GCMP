@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
+import { StatusBarManager } from '../status/statusBarManager';
 import { Logger } from '../utils/runtime/logger';
 import { t } from '../utils/runtime/l10n';
 import { ApiKeyManager } from '../utils/config/apiKeyManager';
@@ -201,6 +202,7 @@ export class StepFunSearchTool {
             }
 
             Logger.info('✅ [Tool Call] StepFun web search tool invocation succeeded');
+            StatusBarManager.stepfun?.delayedUpdate();
 
             return new vscode.LanguageModelToolResult([
                 new vscode.LanguageModelTextPart(

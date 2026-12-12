@@ -624,7 +624,7 @@ test('request records render output duration and average speed in static and tot
     const documentListeners = new Map<string, EventListener>();
     const windowListeners = new Map<string, EventListener>();
     const documentStub = {
-        documentElement: { lang: 'zh-CN' },
+        documentElement: { lang: 'zh-CN', dataset: {} as DOMStringMap },
         body: new TestElement('body'),
         createElement: (tag: string) => new TestElement(tag),
         addEventListener: (event: string, listener: EventListener) => documentListeners.set(event, listener),
@@ -811,6 +811,260 @@ test('request records render output duration and average speed in static and tot
         const pad = (value: number) => String(value).padStart(2, '0');
         return `${pad(date.getMonth() + 1)}${separator}${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
+    await context.test(
+        'StepFun history uses the host timezone across date boundaries and daylight saving time',
+        subtest => {
+            const dataset = documentStub.documentElement.dataset;
+            subtest.after(() => {
+                delete dataset.hostTimeZone;
+            });
+            const winter = Date.parse('2027-01-01T03:51:00Z');
+            const summer = Date.parse('2027-07-01T03:51:00Z');
+            const plan = {
+                allowed: true,
+                expiresAtMs: winter,
+                creditBuckets: [
+                    { type: 'subscription', total: 100, remaining: 50, usedPercent: 50 },
+                    { type: 'addon', total: 100, remaining: 80, usedPercent: 20, resetsAtMs: summer }
+                ]
+            };
+            const tooltipFor = (creditBuckets: typeof plan.creditBuckets) =>
+                render({
+                    balance: {
+                        queriedAt: winter,
+                        entries: [],
+                        statusSnapshots: [
+                            {
+                                version: 1,
+                                provider: 'stepfun',
+                                queriedAt: winter,
+                                data: { plan: { ...plan, creditBuckets } }
+                            }
+                        ]
+                    }
+                }).providerModel.querySelector('.request-balance-tooltip')!;
+            const localUpdate = tooltipFor(plan.creditBuckets).querySelector('.request-balance-updated')!.textContent;
+            for (const [hostZone, winterTime, summerTime, expiry] of [
+                ['UTC', '01-01 03:51', '07-01 03:51', '2027/01/01 03:51'],
+                ['America/New_York', '12-31 22:51', '06-30 23:51', '2026/12/31 22:51']
+            ]) {
+                dataset.hostTimeZone = hostZone;
+                const tooltip = tooltipFor(plan.creditBuckets);
+                const rows = tooltip.querySelector('tbody')!.children;
+                assert.deepEqual(
+                    rows.map(row => row.children[3].textContent),
+                    [winterTime, summerTime]
+                );
+                assert.equal(
+                    tooltipFor([]).querySelector('.request-balance-detail')!.textContent,
+                    `订阅到期: ${expiry}`
+                );
+                assert.equal(tooltip.querySelector('.request-balance-updated')!.textContent, localUpdate);
+            }
+        }
+    );
+
+    const subscriptionExpiry = new Date(2027, 0, 1, 16, 51).getTime();
+    await context.test('Zhipu keeps the MCP quota visible instead of falling back to a hidden balance', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'en';
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [{ id: 'zhipu', balance: 0, currency: 'CNY' }],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [{ type: 'TIME_LIMIT', unit: 5, percentage: 20, usage: 100, remaining: 80 }],
+                            account: { balance: 0 }
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, 'MCP: 80');
+        const table = providerModel.querySelector('.request-balance-tooltip')?.querySelector('table');
+        assert.deepEqual(
+            table?.querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
+            ['MCP Monthly', '100', '80', '-']
+        );
+    });
+
+    await context.test('Zhipu without a plan summarizes only the balance but lists saved booster packs', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'zh-cn';
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [],
+                            account: { balance: 0 },
+                            boosterOrders: [
+                                {
+                                    productName: '10k 积分加油包',
+                                    totalQuota: 42,
+                                    remainingQuota: 35,
+                                    expireTime: '01-31 10:00'
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '¥0.00');
+        const table = providerModel.querySelector('.request-balance-tooltip')?.querySelector('table');
+        assert.equal(table?.querySelector('caption'), null);
+        assert.deepEqual(
+            table?.querySelector('thead')?.firstChild?.children.map(cell => cell.textContent),
+            ['#', '加油包名称', '可用积分', '过期时间']
+        );
+        assert.deepEqual(
+            table?.querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
+            ['1', '10k 积分加油包', '35.0', '01-31 10:00']
+        );
+    });
+
+    await context.test('Zhipu without a plan keeps booster credits out of the summary', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'zh-cn';
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [{ id: 'zhipu', balance: 0, currency: 'CNY' }],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [],
+                            boosterRemainingQuota: 35,
+                            boosterOrders: [],
+                            account: { balance: 0 }
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '¥0.00');
+        assert.equal(providerModel.querySelector('.request-balance-tooltip')?.querySelector('table'), null);
+    });
+
+    await context.test('Zhipu history reports unavailable balance instead of zero usage', subtest => {
+        const previousLanguage = documentStub.documentElement.lang;
+        subtest.after(() => {
+            documentStub.documentElement.lang = previousLanguage;
+        });
+        documentStub.documentElement.lang = 'en';
+        const withSnapshot = (data: Extract<RequestStatusSnapshot, { provider: 'zhipu' }>['data']) =>
+            render({
+                balance: {
+                    queriedAt,
+                    entries: [],
+                    statusSnapshots: [{ version: 1, provider: 'zhipu', queriedAt, data }]
+                }
+            }).providerModel;
+        const noPlan = withSnapshot({
+            limits: [],
+            boosterRemainingQuota: 35,
+            boosterOrders: [{ totalQuota: 42, remainingQuota: 35 }]
+        });
+        assert.equal(noPlan.querySelector('.request-balance-summary')?.textContent, '-');
+        assert.equal(noPlan.querySelector('.request-balance-detail')?.textContent, 'Account balance query failed');
+        assert.ok(noPlan.querySelector('.request-balance-tooltip')?.querySelector('table'));
+
+        const withoutPacks = withSnapshot({
+            limits: [],
+            boosterOrders: []
+        });
+        assert.equal(withoutPacks.querySelector('.request-balance-summary')?.textContent, '-');
+        assert.equal(
+            withoutPacks.querySelector('.request-balance-detail')?.textContent,
+            'Account balance query failed'
+        );
+    });
+
+    await context.test('Zhipu history keeps expired packs and formats both dates in the host timezone', subtest => {
+        const { documentElement } = documentStub;
+        const previousLanguage = documentElement.lang;
+        const previousZone = documentElement.dataset.hostTimeZone;
+        documentElement.lang = 'en';
+        documentElement.dataset.hostTimeZone = 'America/New_York';
+        subtest.after(() => {
+            documentElement.lang = previousLanguage;
+            if (previousZone === undefined) {
+                delete documentElement.dataset.hostTimeZone;
+            } else {
+                documentElement.dataset.hostTimeZone = previousZone;
+            }
+        });
+        const deadline = Date.parse('2027-01-01T03:51:00Z');
+        subtest.mock.method(Date, 'now', () => deadline + 60_000);
+        const { providerModel } = render({
+            balance: {
+                queriedAt,
+                entries: [],
+                statusSnapshots: [
+                    {
+                        version: 1,
+                        provider: 'zhipu',
+                        queriedAt,
+                        data: {
+                            limits: [
+                                { type: 'CREDIT_LIMIT', unit: 6, percentage: 99.9, nextResetTime: deadline },
+                                { type: 'CREDIT_LIMIT', unit: 3, percentage: 110 }
+                            ],
+                            boosterRemainingQuota: 35,
+                            boosterOrders: [
+                                {
+                                    productName: '10k 积分加油包',
+                                    totalQuota: 42,
+                                    remainingQuota: 35,
+                                    expiresAtMs: deadline
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        });
+        assert.equal(providerModel.querySelector('.request-balance-summary')?.textContent, '0.1% (0%) 35 credits');
+        const sections = providerModel.querySelector('.request-balance-section');
+        const tables = sections?.children.filter(child => child.tagName === 'table');
+        assert.deepEqual(
+            tables?.[0]
+                .querySelector('tbody')
+                ?.children.map(row => row.children.slice(2).map(cell => cell.textContent)),
+            [
+                ['0.1%', '12-31 22:51'],
+                ['0%', '-']
+            ]
+        );
+        assert.deepEqual(
+            tables?.[1].querySelector('tbody')?.firstChild?.children.map(cell => cell.textContent),
+            ['1', '10k 积分加油包', '35.0', '12-31 22:51']
+        );
+    });
+
     const fixtures: Array<{
         name: string;
         language?: string;
@@ -833,6 +1087,20 @@ test('request records render output duration and average speed in static and tot
                         { label: 'Weekly', limitType: 'weekly', remaining: 80 },
                         { label: 'Weekly lower', limitType: 'weekly', remaining: 70 }
                     ]
+                }
+            }
+        },
+        {
+            name: 'MiniMax renders unknown five-hour quota separately from the M4 weekly window',
+            summary: '42%',
+            cells: ['Every 5 Hours', '-', 'Weekly quota (MiniMax-M4)', '42%'],
+            snapshot: {
+                version: 1,
+                provider: 'minimax-token',
+                queriedAt,
+                context: snapshotContext,
+                data: {
+                    limits: [{ limitType: '5h' }, { limitType: 'weekly', modelName: 'MiniMax-M4', remaining: 42 }]
                 }
             }
         },
@@ -1074,6 +1342,37 @@ test('request records render output duration and average speed in static and tot
             }
         },
         {
+            name: 'StepFun history shows the captured quota and subscription expiry in the same row',
+            language: 'zh-cn',
+            summary: '100% ¥0.76',
+            cells: ['累计充值', '赠送金额', '可用余额', '¥50.00', '¥0.00', '¥0.76', '套餐: Token-Plus'],
+            snapshot: {
+                version: 1,
+                provider: 'stepfun',
+                queriedAt,
+                context: snapshotContext,
+                data: {
+                    plan: {
+                        planName: 'Token-Plus',
+                        planState: 'known',
+                        planFamily: 'token',
+                        allowed: true,
+                        creditBuckets: [
+                            {
+                                type: 'subscription',
+                                total: 1600000000,
+                                remaining: 1600000000,
+                                usedPercent: 0
+                            }
+                        ],
+                        expiresAtMs: subscriptionExpiry,
+                        observedAtMs: queriedAt
+                    },
+                    account: { type: 'prepaid', balance: 0.76, totalCashBalance: 50, totalVoucherBalance: 0 }
+                }
+            }
+        },
+        {
             name: 'Compatible preserves multiple units and treats provider names as text',
             snapshot: compatibleSnapshot,
             summary: '¥0.00 $3.00',
@@ -1099,6 +1398,19 @@ test('request records render output duration and average speed in static and tot
             const text = collect(tooltip);
             for (const cell of fixture.cells) {
                 assert.ok(text.includes(cell), `Missing saved cell: ${cell}`);
+            }
+            if (fixture.snapshot.provider === 'stepfun') {
+                const quota = tooltip.querySelector('table')!;
+                assert.deepEqual(
+                    quota.querySelector('thead')!.firstChild!.children.map(cell => cell.textContent),
+                    ['额度类型', '上限值', '剩余量', '重置时间']
+                );
+                assert.deepEqual(
+                    quota.querySelector('tbody')!.firstChild!.children.map(cell => cell.textContent),
+                    ['套餐额度', '1,600M', '1,600M', '01-01 16:51']
+                );
+                assert.ok(text.every(value => !/账号类型|账户类型|订阅到期|剩余 \/ 总额|已用/.test(value)));
+                assert.equal(tooltip.querySelector('.request-balance-table-detail'), null);
             }
             assert.equal(tooltip.querySelector('img'), null);
             assert.equal(tooltip.querySelector('a'), null);

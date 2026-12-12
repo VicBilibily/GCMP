@@ -23,6 +23,7 @@ export interface ModelChatResponseOptions {
      * - high: 深度分析，处理复杂问题
      * - xhigh: 最大推理深度，速度较慢
      * - max: 绝对最高能力，对 token 消耗没有限制
+     * Anthropic 请求将未识别的推理档位按未设置处理。
      */
     readonly reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
     /**
@@ -108,7 +109,8 @@ export interface ModelConfig {
      * - object: 使用对象格式 { thinking: { type: 'enabled' | 'disabled' } }
      * - object-none: 仅当 reasoningEffort 为 none 时传递 object 格式，否则忽略思考参数
      * - effort-none: 当 reasoningEffort 为 none 时直接传递 { reasoning_effort: 'none' }，忽略思考参数
-     * - effort-only: 忽略 thinking 配置，reasoningEffort 原样透传，不做值映射（对所有 sdkMode 生效）
+     * - effort-only: 忽略 UI 的 thinking 选项，不映射推理档位。
+     *   Anthropic 将启用档位写入 output_config.effort，不自动开启 thinking；none/minimal 仍关闭思考。
      * 默认值为 'boolean'
      */
     thinkingFormat?: 'boolean' | 'boolean-none' | 'object' | 'object-none' | 'effort-none' | 'effort-only';
@@ -163,11 +165,13 @@ export interface ModelConfig {
      */
     extraBody?: Record<string, unknown>;
     /**
-     * 是否在 Responses API 中使用 instructions 参数（可选）
+     * 是否在 Responses API 中启用系统指令传递（可选）
      *  - 默认值为 false，表示使用 用户消息 传递 系统消息 指令
-     *  - 当设置为 true 时，使用 instructions 参数传递系统指令
+     *  - 当设置为 true 时，使用 instructions 参数；useRoleDeveloper=true 时优先使用 developer 消息
      */
     useInstructions?: boolean;
+    /** 使用首条 developer 消息传递系统指令，优先于 useInstructions；仅 openai-responses 生效 */
+    useRoleDeveloper?: boolean;
     useWebSocket?: boolean;
     /**
      * Anthropic 提示缓存 TTL（可选，仅 sdkMode=anthropic 生效）
@@ -483,8 +487,10 @@ export interface ModelOverride {
      * 如果提供，将在API请求中合并到请求体中
      */
     extraBody?: Record<string, unknown>;
-    /** 是否在 Responses API 中使用 instructions 参数（仅 sdkMode=openai-responses 生效） */
+    /** 使用 Responses instructions 参数传递系统指令；useRoleDeveloper=true 时不生效 */
     useInstructions?: boolean;
+    /** 使用首条 developer 消息传递系统指令，优先于 useInstructions；仅 openai-responses 生效 */
+    useRoleDeveloper?: ModelConfig['useRoleDeveloper'];
     useWebSocket?: ModelConfig['useWebSocket'];
     /** Anthropic 提示缓存 TTL（仅 sdkMode=anthropic 生效）；省略保持默认 5m */
     cacheTtl?: ModelConfig['cacheTtl'];

@@ -15,6 +15,8 @@ export interface QuotaTable {
     align?: Array<'left' | 'center' | 'right'>;
     /** 需要加粗的列索引（缺省 = 无） */
     boldColumns?: number[];
+    /** 表格下方的纯文本说明，如重置与到期时间。 */
+    details?: string[];
 }
 
 /** provider 配额查询返回结构（已格式化好的展示数据） */
@@ -32,3 +34,6 @@ export interface QuotaQueryResult {
     /** 最后更新时间（已格式化） */
     lastUpdated: string;
 }
+
+/** 槽位的默认展示指标；both 表示查询前可能显示用量和余额。 */
+export type QuotaMetricDisplayType = QuotaQueryResult['metricType'] | 'both';

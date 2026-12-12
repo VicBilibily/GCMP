@@ -86,16 +86,67 @@ test('raw quota without a money balance replaces older account data and expires 
     const raw: RequestStatusData = {
         provider: 'zhipu',
         data: {
-            limits: [{ type: 'TOKENS_LIMIT', unit: 6, percentage: 25, nextResetTime: now + 60_000 }],
+            limits: [{ type: 'CREDIT_LIMIT', unit: 6, percentage: 25, nextResetTime: now + 60_000 }],
+            boosterRemainingQuota: 35650,
+            boosterOrders: [
+                {
+                    productName: '30k 积分加油包',
+                    totalQuota: 30000,
+                    remainingQuota: 25650,
+                    expiresAtMs: now + 30_000
+                }
+            ],
+            boosterBalances: [
+                { expiresAtMs: now + 30_000, remainingQuota: 25650 },
+                { expiresAtMs: now + 60_000, remainingQuota: 10000 }
+            ],
             nextResetTime: now + 60_000
         }
     };
     cacheRequestBalanceByKeyHash('zhipu', hash, [], now, raw);
     const snapshot = getCachedRequestBalanceByKeyHash('zhipu', hash);
     assert.deepEqual(snapshot?.entries, []);
-    assert.equal(snapshot?.statusSnapshots?.[0].provider, 'zhipu');
-    now += 300_001;
+    const status = snapshot?.statusSnapshots?.[0];
+    assert.ok(status?.provider === 'zhipu');
+    assert.equal(status.data.limits[0].type, 'CREDIT_LIMIT');
+    now += 60_000;
+    const captured = getCachedRequestBalanceByKeyHash('zhipu', hash)?.statusSnapshots?.[0];
+    assert.ok(captured?.provider === 'zhipu');
+    assert.equal(captured.data.boosterRemainingQuota, 35650);
+    assert.deepEqual(captured.data.boosterOrders, [
+        {
+            productName: '30k 积分加油包',
+            totalQuota: 30000,
+            remainingQuota: 25650,
+            expiresAtMs: now - 30_000
+        }
+    ]);
+    assert.equal(Reflect.has(captured.data, 'boosterBalances'), false);
+    now += 240_001;
     assert.equal(getCachedRequestBalanceByKeyHash('zhipu', hash), undefined);
+});
+
+test('preserves a no-plan Zhipu snapshot with queued credits after serialization', () => {
+    const queriedAt = Date.now();
+    const hash = hashRequestApiKey('zhipu-queued-booster');
+    cacheRequestBalanceByKeyHash('zhipu', hash, [{ id: 'zhipu', balance: 0, currency: 'CNY' }], queriedAt, {
+        provider: 'zhipu',
+        data: {
+            limits: [],
+            boosterOrders: [],
+            boosterRemainingQuota: 9000,
+            account: { balance: 0 }
+        }
+    });
+    const cached = getCachedRequestBalanceByKeyHash('zhipu', hash)?.statusSnapshots?.[0];
+    assert.ok(cached?.provider === 'zhipu');
+    const saved = JSON.parse(JSON.stringify(cached.data)) as unknown;
+    assert.deepEqual(saved, {
+        limits: [],
+        boosterOrders: [],
+        boosterRemainingQuota: 9000,
+        account: { balance: 0 }
+    });
 });
 
 test('compatible raw entries preserve separate query times and credential isolation', context => {
@@ -195,7 +246,12 @@ const additionalStatuses: RequestStatusData[] = [
     },
     {
         provider: 'minimax-token',
-        data: { limits: [{ label: '5h', limitType: '5h', remaining: 90, remainMs: 60000, resetTime: 123456 }] }
+        data: {
+            limits: [
+                { label: '5h', limitType: '5h', remaining: 90, remainMs: 60000, resetTime: 123456 },
+                { label: 'Weekly', limitType: 'weekly', modelName: 'MiniMax-M4' }
+            ]
+        }
     },
     {
         provider: 'kimi',
@@ -288,6 +344,9 @@ for (const fixture of additionalStatuses) {
         const snapshot = original.statusSnapshots[0];
         if (snapshot.provider === 'commandcode') {
             assert.equal(Reflect.has(snapshot.data.fiveHour!, 'exceeded'), false);
+        } else if (snapshot.provider === 'minimax-token') {
+            assert.equal(snapshot.data.limits[1].modelName, 'MiniMax-M4');
+            assert.equal(Reflect.has(snapshot.data.limits[1], 'remaining'), false);
         } else if (snapshot.provider === 'kimi') {
             for (const detail of [snapshot.data.summary, ...snapshot.data.windows.map(window => window.detail)]) {
                 assert.equal(Reflect.has(detail, 'limit'), false);

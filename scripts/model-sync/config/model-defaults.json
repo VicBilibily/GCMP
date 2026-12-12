@@ -122,6 +122,11 @@
             "name": "GLM-5.3-FlashX",
             "template": ["1m", "vision", "max-high-low"],
             "reasoningDefault": "max"
+        },
+        "glm-5.4": {
+            "name": "GLM-5.4",
+            "template": ["1m", "vision", "max-high-low"],
+            "reasoningDefault": "max"
         }
     },
     "openai": {
@@ -280,6 +285,11 @@
         "muse-wonder-1.0": {
             "name": "Muse-Wonder-1.0",
             "template": ["1m", "vision"]
+        },
+        // Muse Ember：多模态对话/Agent 模型，官方未公开档位表，故不声明 reasoningEffort
+        "muse-ember": {
+            "name": "Muse-Ember",
+            "template": ["1m", "vision"]
         }
     },
     "minimax": {
@@ -298,6 +308,12 @@
         "minimax-m3.1-flash": {
             "name": "MiniMax-M3.1-Flash",
             "template": ["1m", "vision"]
+        },
+        "minimax-m4": {
+            "name": "MiniMax-M4",
+            "template": ["1m", "vision"],
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max"
         }
     },
     "nvidia": {
@@ -380,6 +396,14 @@
             "name": "Qwen3.8-2.4T-A95B",
             "template": ["1m", "text"]
         },
+        "qwen4-max": {
+            "name": "Qwen4-Max",
+            "template": ["1m", "vision"]
+        },
+        "qwen4-35b-a3b": {
+            "name": "Qwen4-35B-A3B",
+            "template": ["1m", "vision"]
+        },
         "qwen3-coder-480b-a35b-instruct-int4-mixed-ar": {
             "name": "Qwen3-Coder-480B-A35B-Instruct-INT4-Mixed-AR",
             "template": "text",
@@ -400,6 +424,14 @@
         },
         "inkling-small": {
             "name": "Inkling-Small",
+            "template": ["1m", "vision"]
+        },
+        "inkling-2-mini": {
+            "name": "Inkling-2-Mini",
+            "template": ["1m", "vision"]
+        },
+        "inkling-2-small": {
+            "name": "Inkling-2-Small",
             "template": ["1m", "vision"]
         }
     },
@@ -445,6 +477,11 @@
         }
     },
     "stepfun": {
+        "step-5": {
+            "name": "Step-5",
+            "template": ["1m", "vision"],
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"]
+        },
         "step-5-preview": {
             "name": "Step-5-Preview",
             "template": ["1m", "vision", "lmh"]
@@ -477,12 +514,20 @@
         "hy4-preview": {
             "name": "Hy4-Preview",
             "template": ["1m", "text", "think"]
+        },
+        "hy4-flash": {
+            "name": "Hy4-Flash",
+            "template": ["1m", "vision", "think"]
         }
     },
     "meituan": {
         "longcat-2.0": {
             "name": "LongCat-2.0",
             "template": ["1m", "text", "think"]
+        },
+        "longcat-2.5": {
+            "name": "LongCat-2.5",
+            "template": ["1m", "vision", "think"]
         }
     },
     "baidu": {
@@ -510,6 +555,15 @@
             "name": "Mistral-Large-4",
             "template": ["1m", "vision"],
             "extraBody": { "reasoning_effort": "high" }
+        }
+    },
+    // Amazon Ergo-1.0：开源权重 agentic 编码模型（2026-12-01 上架），1048576 上下文按 1M 档惯例取 936000+64000，纯文本输入
+    "amazon": {
+        "ergo-1.0": {
+            "name": "Ergo-1.0",
+            "template": "text",
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000
         }
     },
     "anthropic": {

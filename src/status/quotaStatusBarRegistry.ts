@@ -23,6 +23,8 @@ import {
     type MoonshotStatusData,
     opencodeStatusAdapter,
     type OpenCodeStatusData,
+    stepfunStatusAdapter,
+    type StepFunStatusData,
     zhipuStatusAdapter,
     type ZhipuStatusData
 } from '../quota/statusAdapters';
@@ -52,18 +54,18 @@ export function createMiniMaxStatusBar(): ProviderQuotaStatusBar<MiniMaxStatusDa
     return new ProviderQuotaStatusBar({
         config: {
             id: 'gcmp.statusBar.minimax',
-            name: 'GCMP: MiniMax Token Plan',
+            name: 'GCMP: MiniMax M Plan',
             alignment: vscode.StatusBarAlignment.Right,
             priority: 98,
             refreshCommand: 'gcmp.refreshMiniMaxUsage',
             apiKeyProvider: 'minimax-token',
-            keyDisplayName: 'MiniMax Token Plan',
+            keyDisplayName: 'MiniMax M Plan',
             cacheKeyPrefix: 'minimax',
             logPrefix: 'MiniMax Status Bar',
             icon: '$(gcmp-minimax)'
         },
         adapter: minimaxStatusAdapter,
-        title: () => t('MiniMax Token Plan Usage', 'MiniMax Token Plan 使用情况')
+        title: () => t('MiniMax M Plan Usage', 'MiniMax M Plan 使用情况')
     });
 }
 
@@ -183,6 +185,29 @@ export function createCommandCodeStatusBar(): ProviderQuotaStatusBar<CommandCode
         adapter: commandcodeStatusAdapter,
         title: () => t('CommandCode Usage', 'CommandCode 使用情况'),
         titleOf: data => (data.planId ? humanizePlanId(data.planId) : undefined),
+        lastUpdatedOf: data => data.lastUpdated
+    });
+}
+
+export function createStepFunStatusBar(): ProviderQuotaStatusBar<StepFunStatusData> {
+    return new ProviderQuotaStatusBar({
+        config: {
+            id: 'gcmp.statusBar.stepfun',
+            name: 'GCMP: StepFun Usage & Balance',
+            alignment: vscode.StatusBarAlignment.Right,
+            priority: 88,
+            refreshCommand: 'gcmp.stepfun.refreshUsage',
+            apiKeyProvider: 'stepfun',
+            keyDisplayName: 'StepFun',
+            cacheKeyPrefix: 'stepfun',
+            logPrefix: 'StepFun Status Bar',
+            icon: '$(gcmp-stepfun)'
+        },
+        adapter: stepfunStatusAdapter,
+        compactTooltip: true,
+        title: () => t('StepFun Step Plan Usage', 'StepFun Step Plan 使用情况'),
+        titleOf: data =>
+            !data.plan && data.account ? t('StepFun Account Balance', 'StepFun 账户余额') : data.plan?.planName,
         lastUpdatedOf: data => data.lastUpdated
     });
 }

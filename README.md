@@ -6,11 +6,9 @@
 [![License](https://img.shields.io/badge/License-MIT-orange)](https://github.com/VicBilibily/GCMP/blob/main/LICENSE)
 
 > [!IMPORTANT]
-> **维护模式与 EOL**：VS Code 已转向 Copilot harness。[VS Code 1.146 公告](https://code.visualstudio.com/updates/v1_146#_copilot-harness-and-deprecation-of-the-local-harness)已宣布弃用 Local harness，并计划于 **2027 年 2 月**移除。
->
-> 因此，GCMP 即日起**不再新增功能**，仅保留基本维护，直至 Local harness 移除时结束生命周期（EOL）。
+> **维护状态更新**：VS Code [1.146 公告](https://code.visualstudio.com/updates/v1_146#_copilot-harness-and-deprecation-of-the-local-harness)已弃用 Local harness，并计划于 **2027 年 2 月**移除。
 
-> **后续方向**：从本项目的使用与维护需求来看，Copilot harness 与现有 Local 模式生态之间尚缺乏平滑、兼容的迁移路径。因此，GCMP **不再跟进 Copilot harness 的适配**，后续计划转向 **DeepSeek Harness**。
+> **当前进度**：鉴于其他 harness 均未能很好地嵌入 IDE 工作流，GCMP **已恢复项目维护**，目前正在实现 **Copilot Harness 模式兼容**。兼容完成前，Local Agent 仍是稳定使用方式；适配进度与已知限制将随版本更新说明同步。
 
 通过集成国内主流原生大模型提供商，为开发者提供更加丰富、更适合本土需求的 AI 编程助手选择。
 目前已内置支持 智谱AI、MiniMax、MoonshotAI、DeepSeek、阿里云百炼、火山方舟、腾讯云、Xiaomi MiMo、百度千帆、阶跃星辰、蚂蚁百灵、讯飞星辰、LongCat 等**原生大模型**提供商。
@@ -37,7 +35,7 @@
 
 VS Code 在后台使用模型执行标题生成、提交信息创建、搜索、意图检测等**实用任务**。GCMP 不会覆盖 VS Code 或其他插件的默认设置。辅助模型未完整配置且未启用跟随主模型时，启动引导会提示手动配置 `chat.utilityModel` 和 `chat.utilitySmallModel`，或由你确认将 `chat.byokUtilityModelDefault` 设为 `mainAgent`。GCMP 的提交消息生成、视觉分析等功能仍需单独选择模型。
 
-GCMP 不再跟进 Copilot harness 的适配；在 Local harness 移除前，如需继续使用 GCMP，建议选择 Local Agent。仅在相关全局偏好未设置时显示引导，也可通过「设置辅助偏好」手动调整。
+GCMP 正在进行 Copilot Harness 模式兼容实现；兼容完成前，如需稳定使用，建议选择 Local Agent。仅在相关全局偏好未设置时显示引导，也可通过「设置辅助偏好」手动调整。
 
 > 💡 **快速配置入口**：悬停状态栏的 Token 消耗图标，在弹出的每日统计底部文本菜单点击「设置辅助偏好」，即可打开可视化面板统一配置下列全部模型；也可通过命令面板执行 `GCMP: 设置辅助偏好`。
 
@@ -101,8 +99,8 @@ GCMP 不再跟进 Copilot harness 的适配；在 Local harness 移除前，如�
 
 - **模型列表**：详见 [config/zhipu.json](src/providers/config/zhipu.json)（Coding Plan / 按量计费 / 免费模型）。
 - **套餐类型**：[Coding Plan](https://bigmodel.cn/glm-coding)。
-    - **用量查询**：已支持状态栏显示周期剩余用量，可查看 GLM Coding Plan 用量信息。
-- **余额查询**：已支持状态栏显示账户余额，可与用量查询同时显示；tooltip 与配置面板可查看累计充值、赠送金额、消费金额、可用余额明细。
+    - **用量查询**：状态栏显示 GLM Coding Plan 剩余额度，国内站支持加油包额度与在用列表。
+- **余额查询**：支持状态栏显示账户余额，悬停提示与配置面板可查看余额明细。
 - **国际站点**：已支持 [国际站(z.ai)](https://z.ai/model-api) 切换设置。
 - **搜索功能**：集成 `联网搜索MCP` 及 `Web Search API`，支持 `#zhipuWebSearch` 进行联网搜索。
     - 默认启用 `联网搜索MCP` 模式，编程套餐支持：Lite(100次/月)、Pro(1000次/月)、Max(4000次/月)。
@@ -110,11 +108,9 @@ GCMP 不再跟进 Copilot harness 的适配；在 Local harness 移除前，如�
 
 ### [**MiniMax**](https://platform.minimaxi.com/login)
 
-- **模型列表**：详见 [config/minimax.json](src/providers/config/minimax.json)（Token Plan 套餐 / 按量计费）。
-- **套餐类型**：[Token Plan](https://platform.minimaxi.com/subscribe/token-plan)。
-    - **搜索功能**：集成 Token Plan 联网搜索工具，支持通过 `#minimaxWebSearch` 进行联网搜索。
-    - **用量查询**：已支持状态栏显示周期剩余用量，可查看 Token Plan 套餐用量信息。
-    - **国际站点**：已支持[国际站 Token Plan](https://platform.minimax.io/subscribe/token-plan) 套餐使用。
+- **模型列表**：见 [config/minimax.json](src/providers/config/minimax.json)。
+- **套餐**：支持 [M Plan](https://platform.minimax.cn/docs/m-plan/intro)、[存量 Token Plan](https://platform.minimax.cn/docs/m-plan/token-plan-notice) 和按量计费，原有订阅密钥可继续使用。
+- **订阅功能**：支持 `#minimaxWebSearch`，状态栏显示剩余额度，可在向导中切换国内站和国际站。
 
 ### [**MoonshotAI**](https://platform.kimi.com/)
 
@@ -159,8 +155,8 @@ GCMP 不再跟进 Copilot harness 的适配；在 Local harness 移除前，如�
 ### [**阶跃星辰**](https://platform.stepfun.com/?invite_code=VMQHFFSU) - StepFun
 
 - **模型列表**：详见 [config/stepfun.json](src/providers/config/stepfun.json)（[Step Plan](https://platform.stepfun.com/step-plan) / 按量计费）。
-- **搜索功能**：集成 `#stepfunWebSearch` MCP 联网搜索工具，支持 category 参数过滤。
-    - Step Plan 套餐可使用 MCP 调用，非订阅套餐使用标准按次计费接口。
+- **用量与余额**：可在状态栏、API Key 管理面板和用量记录中查看套餐剩余额度、重置时间和账户余额。
+- **联网搜索**：`#stepfunWebSearch` 支持按类别搜索，可使用 Step Plan 套餐或按次付费。
 
 ### [**蚂蚁百灵**](https://www.ant-ling.com/) - Ant Ling
 
@@ -219,6 +215,8 @@ npm install -g @openai/codex@latest
 - **支持模型**：详见 [config/codex.json](src/providers/config/codex.json)。
 - **用量查询**：已支持状态栏显示 ChatGPT 订阅周期剩余用量，可查看订阅余量信息。
 - **独立代理设置**：可通过当前机器的 `gcmp.machineOverrides.codex.proxy` 单独指定 Codex 请求的代理地址，不影响其他机器。
+- **Responses 系统指令与缓存**：`useRoleDeveloper: true` 将系统指令放到 `input` 开头的 `developer` 消息，优先于 `useInstructions`，仅对 `openai-responses` 模式生效，模型须支持该角色。关闭或省略时，`useInstructions: true` 使用顶层 `instructions`，否则使用首条 `user` 消息，不再按型号自动选择。Codex 的 GPT-6.2 Sol / Astra 预置显式开启 `useRoleDeveloper`，使重复指令有机会参与缓存；其他兼容模型可自行开启。模型编辑器高级设置中提供对应复选框，也可通过自定义模型或模型覆盖配置。用户通过 `extraBody.instructions` 配置的当次指导仍保留在顶层。历史消息、工具结果与工具定义应尽量保持稳定，具体规则见 [OpenAI 缓存说明](https://developers.openai.com/api/docs/guides/prompt-caching)。这不保证固定的缓存命中率。
+- **推理状态诊断**：服务端返回 `input_transformations` 时，输出日志中的 `Responses API reasoning removals` 按原因统计被移除的推理项，例如 `prefix_mismatch`；仅输出原因和数量，不输出原始推理项。仅有正常的 `turn_boundary` 时使用 Debug 级别，其他移除原因使用 Warning 级别。
 
 ```json
 {

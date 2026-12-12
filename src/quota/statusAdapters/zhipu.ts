@@ -3,33 +3,34 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { QuotaStatusAdapter, QuotaTable } from './types';
+import { t } from '../../utils/runtime/l10n';
 import { resolveQuotaSite } from '../common';
 import {
+    buildZhipuDetails,
+    getZhipuBoosterExpiryTimes,
+    getZhipuLiveBoosterOrders,
+    type ZhipuLiveUsage
+} from '../parsers/zhipuDisplay';
+import {
     buildZhipuBalanceTable,
+    buildZhipuBoosterOrdersTable,
     buildZhipuLimitsTable,
-    buildZhipuUsageSummary,
-    fetchZhipuUsage,
-    type ZhipuAccountBalance,
-    type ZhipuLimit
+    buildZhipuStatusSummary,
+    fetchZhipuUsage
 } from '../providers/zhipu';
 
-/** 智谱状态数据（含最近重置时间，刷新判定用） */
-export interface ZhipuStatusData {
-    limits: ZhipuLimit[];
-    account?: ZhipuAccountBalance;
+/** 智谱状态数据；nextResetTime 兼容此前的缓存。 */
+export interface ZhipuStatusData extends ZhipuLiveUsage {
     nextResetTime?: number;
 }
 
 export const zhipuStatusAdapter: QuotaStatusAdapter<ZhipuStatusData> = {
-    async query(apiKey, context) {
+    query(apiKey, context) {
         const site = resolveQuotaSite('zhipu', context?.site) === 'api.z.ai' ? 'api.z.ai' : undefined;
-        const { limits, account } = await fetchZhipuUsage(apiKey, site);
-
-        const resetTimes = limits.filter(l => l.nextResetTime !== undefined).map(l => l.nextResetTime as number);
-        const data = { limits, account, nextResetTime: resetTimes.length > 0 ? Math.min(...resetTimes) : undefined };
-        return data;
+        return fetchZhipuUsage(apiKey, site);
     },
-    summary: data => buildZhipuUsageSummary(data),
+    summary: data => buildZhipuStatusSummary(data),
+    details: data => buildZhipuDetails(data, t),
     balance: data => (data.limits.length === 0 ? data.account?.balance : undefined),
     requestStatus: data => ({ provider: 'zhipu', data }),
     requestBalance: data =>
@@ -54,6 +55,10 @@ export const zhipuStatusAdapter: QuotaStatusAdapter<ZhipuStatusData> = {
                 boldColumns: [0]
             });
         }
+        const boosterOrders = getZhipuLiveBoosterOrders(data.boosterOrders);
+        if (boosterOrders?.length) {
+            tables.push(buildZhipuBoosterOrdersTable(boosterOrders));
+        }
         const balanceTable = data.account ? buildZhipuBalanceTable(data.account) : undefined;
         if (balanceTable) {
             tables.push(balanceTable);
@@ -66,5 +71,12 @@ export const zhipuStatusAdapter: QuotaStatusAdapter<ZhipuStatusData> = {
             .filter((value): value is number => Number.isFinite(value));
         return percentages.length > 0 && Math.max(...percentages) >= threshold;
     },
-    refreshHints: data => (data.nextResetTime ? [data.nextResetTime] : [])
+    refreshHints: data => [
+        ...new Set([
+            ...data.limits.flatMap(limit => (limit.nextResetTime ? [limit.nextResetTime] : [])),
+            ...(data.nextResetTime ? [data.nextResetTime] : []),
+            ...getZhipuBoosterExpiryTimes(data)
+        ])
+    ],
+    redrawHints: getZhipuBoosterExpiryTimes
 };

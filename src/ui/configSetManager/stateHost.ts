@@ -19,9 +19,40 @@ import { ApiKeyFailoverManager } from '../../utils/config/failover/apiKeyFailove
 import { getKeyDisplayName } from '../../sync/gistSyncService';
 import { CompatibleModelManager } from '../../utils/config/compatibleModelManager';
 import { Logger } from '../../utils/runtime/logger';
-import { isQuotaSupportedSlot, getQuotaMetricType } from '../../quota/providerQuota';
+import { isQuotaSupportedSlot, getQuotaMetricDisplayType } from '../../quota/providerQuota';
 import { buildCliProviders as buildCliProvidersFromCliHost } from './cliHost';
-import type { PanelContext, ProviderOption, ProviderState, SlotState } from './types';
+import type { PanelContext, ProviderOption, ProviderState, SlotInfo, SlotState } from './types';
+
+async function findActiveConfig(
+    slot: SlotInfo,
+    items: ConfigSetItem[],
+    currentSite: string | undefined,
+    read: (value: Promise<string | undefined>) => Promise<string | undefined> = value => value,
+    onPreferredMatch?: (id: string) => void
+): Promise<string | undefined> {
+    const preferred = ConfigSetStore.getActiveId(slot.slot);
+    const current = read(ApiKeyManager.getApiKey(slot.slot));
+    const [, matches] = await Promise.all([
+        current,
+        Promise.all(
+            items.map(async item => {
+                const [runtimeKey, savedKey] = await Promise.all([
+                    current,
+                    read(ConfigSetStore.getApiKey(slot.slot, item.id))
+                ]);
+                const matches =
+                    !!runtimeKey &&
+                    savedKey === runtimeKey &&
+                    (!slot.siteProvider || (item.site ?? currentSite) === currentSite);
+                if (matches && item.id === preferred) {
+                    onPreferredMatch?.(item.id);
+                }
+                return matches ? item.id : undefined;
+            })
+        )
+    ]);
+    return matches.find(id => id !== undefined && id === preferred) ?? matches.find(id => id !== undefined);
+}
 
 /** 全部受管槽位（内置主/变体 + 自定义 provider，不含 CLI 认证槽位），顺序即面板管理的默认排序 */
 export function collectManagedSlots(): Array<{ slot: string; displayName: string }> {
@@ -43,12 +74,16 @@ export function collectManagedSlots(): Array<{ slot: string; displayName: string
  */
 export class StateHost {
     private cliProvidersRequestSeq = 0;
+    private statesRevision = 0;
+    private stopInitialKeyCheck?: () => void;
 
     constructor(private readonly ctx: PanelContext) {}
 
     /** 使后续 refreshCliProviders 的过期回写失效（面板销毁时调用） */
     dispose(): void {
         this.cliProvidersRequestSeq += 1;
+        this.statesRevision++;
+        this.stopInitialKeyCheck?.();
     }
 
     buildProviderOptions(): ProviderOption[] {
@@ -76,7 +111,9 @@ export class StateHost {
         return [...builtin, ...custom];
     }
 
-    async buildStates(): Promise<ProviderState[]> {
+    async buildStates(afterInit?: (check: () => Promise<void>) => void): Promise<ProviderState[]> {
+        const revision = ++this.statesRevision;
+        this.stopInitialKeyCheck?.();
         const builtinProviders = listEligibleProviders().map(p => ({
             provider: p.provider,
             displayName: p.displayName,
@@ -98,31 +135,13 @@ export class StateHost {
                 await ConfigSetStore.ensureMigrated(slotInfo.slot, currentSite);
                 await ConfigSetStore.backfillMissingSite(slotInfo.slot, currentSite);
                 const items = ConfigSetStore.list(slotInfo.slot);
-                const activeId = ConfigSetStore.getActiveId(slotInfo.slot);
-                // 激活判定以 ApiKeyManager 实际生效的 Key 为准。
-                const [currentKey, ...itemKeyValues] = await Promise.all([
-                    ApiKeyManager.getApiKey(slotInfo.slot),
-                    ...items.map(item => ConfigSetStore.getApiKey(slotInfo.slot, item.id))
-                ]);
-                const itemKeys = new Map<string, string | undefined>(
-                    items.map((item, index) => [item.id, itemKeyValues[index]] as const)
-                );
-                await ApiKeyFailoverManager.disableIfUnavailable(slotInfo.slot);
-                // 计算真实激活 ID：仅当当前生效 Key 与配置项实际匹配时才标记为激活。
-                const siteOwner = slotInfo.siteProvider;
-                const matchesCurrent = (item: ConfigSetItem): boolean => {
-                    if (itemKeys.get(item.id) !== currentKey) {
-                        return false;
-                    }
-                    return !siteOwner || (item.site ?? currentSite) === currentSite;
-                };
+                const deferActivation = !!afterInit && !p.custom && slotInfo.slot === 'stepfun' && items.length > 0;
                 let effectiveActiveId: string | undefined;
-                if (!currentKey) {
-                    effectiveActiveId = undefined;
+                if (deferActivation) {
+                    afterInit(() => this.confirmInitialActivation(slotInfo, items, currentSite, revision));
                 } else {
-                    const activeItem = items.find(item => item.id === activeId);
-                    effectiveActiveId =
-                        activeItem && matchesCurrent(activeItem) ? activeId : items.find(matchesCurrent)?.id;
+                    effectiveActiveId = await findActiveConfig(slotInfo, items, currentSite);
+                    await ApiKeyFailoverManager.disableIfUnavailable(slotInfo.slot);
                 }
                 const hasUsage = isQuotaSupportedSlot(slotInfo.slot);
                 slotStates.push({
@@ -132,7 +151,8 @@ export class StateHost {
                     hasSite: !p.custom && !!slotInfo.siteProvider,
                     switchMode: ConfigSetStore.getSwitchMode(slotInfo.slot),
                     hasUsage,
-                    usageMetricType: hasUsage ? getQuotaMetricType(slotInfo.slot) : undefined,
+                    activationStatus: deferActivation ? 'checking' : undefined,
+                    usageMetricType: hasUsage ? getQuotaMetricDisplayType(slotInfo.slot) : undefined,
                     currentSiteLabel:
                         !p.custom && slotInfo.siteProvider ? siteLabel(slotInfo.siteProvider, currentSite) : undefined,
                     rows: items.map(item => ({
@@ -157,6 +177,71 @@ export class StateHost {
             });
         }
         return states;
+    }
+
+    private async confirmInitialActivation(
+        slot: SlotInfo,
+        items: ConfigSetItem[],
+        currentSite: string | undefined,
+        revision: number
+    ): Promise<void> {
+        const isCurrent = () => this.ctx.isAlive() && revision === this.statesRevision;
+        if (!isCurrent()) {
+            return;
+        }
+        let complete = true;
+        let stop!: () => void;
+        const cutoff = new Promise<undefined>(resolve => {
+            stop = () => {
+                complete = false;
+                resolve(undefined);
+            };
+        });
+        const timer = setTimeout(stop, 15_000);
+        this.stopInitialKeyCheck = stop;
+        const read = (key: Promise<string | undefined>) =>
+            Promise.race([
+                cutoff,
+                key.catch(() => {
+                    complete = false;
+                    return undefined;
+                })
+            ]);
+        let published = false;
+        const publish = (activeId?: string) => {
+            if (!isCurrent()) {
+                return;
+            }
+            this.ctx.post({
+                command: 'slotActivation',
+                slot: slot.slot,
+                activeId,
+                unknown: activeId === undefined && !complete,
+                switchMode: ConfigSetStore.getSwitchMode(slot.slot)
+            });
+            published = true;
+        };
+        try {
+            const activeId = await findActiveConfig(slot, items, currentSite, read, publish);
+            if (!published) {
+                publish(activeId);
+            }
+            // 不用缺失的读取结果判定自动切换不可用。
+            if (complete && isCurrent() && (await ApiKeyFailoverManager.disableIfUnavailable(slot.slot))) {
+                publish(activeId);
+            }
+        } catch (error) {
+            complete = false;
+            Logger.warn('[ConfigSetManager] Failed to confirm initial StepFun activation:', error);
+            if (!published) {
+                publish();
+            }
+        } finally {
+            clearTimeout(timer);
+            if (this.stopInitialKeyCheck === stop) {
+                this.stopInitialKeyCheck = undefined;
+            }
+        }
     }
 
     async sendStates(): Promise<void> {

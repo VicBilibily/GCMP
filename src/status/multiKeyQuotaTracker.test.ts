@@ -277,6 +277,16 @@ test('renderQuotaTable: renders alignment and bold metadata', () => {
     assert.equal(md, '| Window | Remain |\n| :--- | ---: |\n| **5h** | 20% |\n');
 });
 
+test('renderQuotaTable: keeps supplemental dates outside the table', () => {
+    const md = renderQuotaTable({
+        columns: ['Quota', 'Remaining / Total', 'Used'],
+        rows: [['Plan quota', '50M / 100M', '50%']],
+        details: ['Plan quota · Reset: 2027/01/01 09:00', 'Subscription expires: 2027/02/01 00:00']
+    });
+    assert.ok(md.includes('| Plan quota | 50M / 100M | 50% |'));
+    assert.ok(md.includes('\n\nPlan quota · Reset: 2027/01/01 09:00  \nSubscription expires: 2027/02/01 00:00\n'));
+});
+
 // ============= renderMultiKeySections =============
 
 function makeStatus(entries: MultiKeyStatusData<FakeData>['entries']): MultiKeyStatusData<FakeData> {

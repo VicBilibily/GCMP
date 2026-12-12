@@ -49,11 +49,11 @@
             "maxOutputTokens": 32000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [1, 2] }
+            "tokenPricing": { "RMB": [1, 2, 0.2] }
         },
         {
             "id": "code-xopdeepseekv4pro",
-            "model": "xopdeepseekv4pro",
+            "model": "xopdeepseekv4pro0813",
             "name": "DeepSeek-V4-Pro (CodingPlan)",
             "sdkMode": "openai-sse",
             "provider": "xfyun-coding",
@@ -64,36 +64,22 @@
             "maxOutputTokens": 64000,
             "reasoningEffort": ["high", "max", "none"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [12, 24, 1] }
+            "tokenPricing": { "RMB": [9, 27, 0.3] }
         },
         {
             "id": "code-xopdeepseekv4flash",
-            "model": "xopdeepseekv4flash",
+            "model": "xopdeepseekv4flash0731",
             "name": "DeepSeek-V4-Flash (CodingPlan)",
             "sdkMode": "openai-sse",
             "provider": "xfyun-coding",
             "baseUrl": "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
             "tooltip": "DeepSeek-V4-Flash 快速模式。",
-            "reasoningEffort": ["high", "max", "none"],
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "none"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [1, 2, 0.2] }
-        },
-        {
-            "id": "code-xopdeepseekv32",
-            "model": "xopdeepseekv32",
-            "name": "DeepSeek-V3.2 (CodingPlan)",
-            "sdkMode": "openai-sse",
-            "provider": "xfyun-coding",
-            "baseUrl": "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "DeepSeek-V3.2，支持工具调用。",
-            "maxInputTokens": 112000,
-            "maxOutputTokens": 16000,
-            "thinking": ["disabled", "enabled"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [2, 3] }
+            "tokenPricing": { "RMB": [3, 9, 0.1] }
         },
         {
             "id": "code-xopglm52",
@@ -150,7 +136,7 @@
             "maxOutputTokens": 16000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [1, 1.5] }
+            "tokenPricing": { "RMB": [1, 1.5, 0.2] }
         },
         {
             "id": "code-xopkimik26",
@@ -173,25 +159,26 @@
             "sdkMode": "openai-sse",
             "provider": "xfyun-coding",
             "baseUrl": "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "Kimi-K2.5，支持图片输入。",
+            "tooltip": "Kimi-K2.5，支持图片输入，128K上下文窗口。",
+            "maxInputTokens": 112000,
+            "maxOutputTokens": 16000,
+            "thinking": ["enabled", "disabled"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "RMB": [4, 21, 0.8] }
+        },
+        {
+            "id": "code-xopkimi27code",
+            "model": "xopkimi27code",
+            "name": "Kimi-K2.7-Code (CodingPlan)",
+            "sdkMode": "openai-sse",
+            "provider": "xfyun-coding",
+            "baseUrl": "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
+            "tooltip": "Kimi-K2.7-Code 代码专精，支持图片输入，256K上下文窗口。",
             "maxInputTokens": 224000,
             "maxOutputTokens": 32000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [4, 21] }
-        },
-        {
-            "id": "code-xminimaxm25",
-            "model": "xminimaxm25",
-            "name": "MiniMax-M2.5 (CodingPlan)",
-            "sdkMode": "openai-sse",
-            "provider": "xfyun-coding",
-            "baseUrl": "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "MiniMax-M2.5 高效稳定。",
-            "maxInputTokens": 112000,
-            "maxOutputTokens": 16000,
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [2.1, 8.4] }
+            "tokenPricing": { "RMB": [6.5, 27] }
         },
         {
             "id": "code-xopqwen36v35b",
@@ -204,7 +191,7 @@
             "maxInputTokens": 112000,
             "maxOutputTokens": 16000,
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [1.8, 10.8] }
+            "tokenPricing": { "RMB": [1, 3.6, 0.2] }
         },
         {
             "id": "code-xopqwen35v35b",
@@ -217,7 +204,7 @@
             "maxInputTokens": 112000,
             "maxOutputTokens": 16000,
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [0.4, 3.2] }
+            "tokenPricing": { "RMB": [0.4, 1.7, 0.08] }
         },
         {
             "id": "code-xopqwen35397b",
@@ -231,7 +218,7 @@
             "maxOutputTokens": 32000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "thinking": ["enabled", "disabled"],
-            "tokenPricing": { "RMB": [1.2, 7.2] }
+            "tokenPricing": { "RMB": [1.2, 7.2, 0.24] }
         },
         {
             "id": "code-xop3qwencodernext",
@@ -244,21 +231,22 @@
             "maxInputTokens": 224000,
             "maxOutputTokens": 32000,
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [2.5, 10] }
+            "tokenPricing": { "RMB": [2.5, 10, 0.5] }
         },
         {
-            "id": "token-spark-x2.5",
-            "model": "spark-x2.5",
-            "name": "Spark-X2.5 (TokenPlan)",
+            "id": "token-spark-x2.6",
+            "model": "spark-x2.6",
+            "name": "Spark-X2.6 (TokenPlan)",
             "sdkMode": "openai-sse",
             "provider": "xfyun-token",
             "baseUrl": "https://maas-token-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "星火X2.5旗舰模型，256K上下文窗口。",
-            "maxInputTokens": 224000,
-            "maxOutputTokens": 32000,
+            "tooltip": "星火X2.6旗舰模型，1M上下文窗口。",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [3.2, 12, 0.48] }
+            "tokenPricing": { "RMB": [1.5, 6, 0.14] }
         },
         {
             "id": "token-xsparkx2flash",
@@ -272,51 +260,7 @@
             "maxOutputTokens": 32000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [1, 2] }
-        },
-        {
-            "id": "token-xopdeepseekv4pro",
-            "model": "xopdeepseekv4pro",
-            "name": "DeepSeek-V4-Pro (TokenPlan)",
-            "sdkMode": "openai-sse",
-            "provider": "xfyun-token",
-            "baseUrl": "https://maas-token-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "DeepSeek-V4-Pro 专家模式。",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "reasoningEffort": ["high", "max", "none"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [12, 24, 1] }
-        },
-        {
-            "id": "token-xopdeepseekv4flash",
-            "model": "xopdeepseekv4flash",
-            "name": "DeepSeek-V4-Flash (TokenPlan)",
-            "sdkMode": "openai-sse",
-            "provider": "xfyun-token",
-            "baseUrl": "https://maas-token-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "DeepSeek-V4-Flash 快速模式。",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "reasoningEffort": ["high", "max", "none"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
             "tokenPricing": { "RMB": [1, 2, 0.2] }
-        },
-        {
-            "id": "token-xopdeepseekv32",
-            "model": "xopdeepseekv32",
-            "name": "DeepSeek-V3.2 (TokenPlan)",
-            "sdkMode": "openai-sse",
-            "provider": "xfyun-token",
-            "baseUrl": "https://maas-token-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "DeepSeek-V3.2，支持工具调用。",
-            "maxInputTokens": 112000,
-            "maxOutputTokens": 16000,
-            "thinking": ["disabled", "enabled"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [2, 3] }
         },
         {
             "id": "token-xopglm52",
@@ -373,7 +317,7 @@
             "maxOutputTokens": 16000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [1, 1.5] }
+            "tokenPricing": { "RMB": [1, 1.5, 0.2] }
         },
         {
             "id": "token-xopkimik26",
@@ -396,25 +340,12 @@
             "sdkMode": "openai-sse",
             "provider": "xfyun-token",
             "baseUrl": "https://maas-token-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "Kimi-K2.5，支持图片输入。",
-            "maxInputTokens": 224000,
-            "maxOutputTokens": 32000,
-            "thinking": ["enabled", "disabled"],
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [4, 21] }
-        },
-        {
-            "id": "token-xminimaxm25",
-            "model": "xminimaxm25",
-            "name": "MiniMax-M2.5 (TokenPlan)",
-            "sdkMode": "openai-sse",
-            "provider": "xfyun-token",
-            "baseUrl": "https://maas-token-api.cn-huabei-1.xf-yun.com/v2",
-            "tooltip": "MiniMax-M2.5 高效稳定。",
+            "tooltip": "Kimi-K2.5，支持图片输入，128K上下文窗口。",
             "maxInputTokens": 112000,
             "maxOutputTokens": 16000,
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [2.1, 8.4] }
+            "thinking": ["enabled", "disabled"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "RMB": [4, 21, 0.8] }
         },
         {
             "id": "token-xopqwen36v35b",
@@ -427,7 +358,7 @@
             "maxInputTokens": 112000,
             "maxOutputTokens": 16000,
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [1.8, 10.8] }
+            "tokenPricing": { "RMB": [1, 3.6, 0.2] }
         },
         {
             "id": "token-xopqwen35v35b",
@@ -440,7 +371,7 @@
             "maxInputTokens": 112000,
             "maxOutputTokens": 16000,
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [0.4, 3.2] }
+            "tokenPricing": { "RMB": [0.4, 1.7, 0.08] }
         },
         {
             "id": "token-xopqwen35397b",
@@ -454,7 +385,7 @@
             "maxOutputTokens": 32000,
             "thinking": ["enabled", "disabled"],
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [1.2, 7.2] }
+            "tokenPricing": { "RMB": [1.2, 7.2, 0.24] }
         },
         {
             "id": "token-xop3qwencodernext",
@@ -467,7 +398,7 @@
             "maxInputTokens": 224000,
             "maxOutputTokens": 32000,
             "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [2.5, 10] }
+            "tokenPricing": { "RMB": [2.5, 10, 0.5] }
         }
     ]
 }

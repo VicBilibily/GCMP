@@ -2,6 +2,138 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.12] - 2026-12-10
+
+### 修复
+
+- **子代理工具调用重建**：子代理在宿主剥离历史的嵌套会话中，从第二轮起仅收到 StatefulMarker 占位 assistant 与新工具结果，此前转换出的请求缺少与结果配对的工具调用，导致 MiniMax M4（`tool id not found (2013)`）、DeepSeek（`No tool call found for tool output`）等端点整轮 400。现在 Anthropic、Responses 与 Chat Completions 转换器按 marker 中的调用记录补齐缺失的 `tool_use` / `function_call` / `tool_calls`，恢复的调用并入统一去重与 ID 重映射，Chat 通道确保并行工具结果全部回传后再发送图片与普通消息，并保持 reasoning 与工具调用的回传顺序；补齐按 call id 去重，完整历史下输出不变。 [#467](https://github.com/VicBilibily/GCMP/issues/467)
+- **Responses 终态消息身份校验**：部分 Responses 兼容端点会在 `response.completed` 中以新的消息 ID 重发已流式输出的 assistant 消息，此前会因身份不一致而重复输出同一段文本。现在仅当终态 `output` 布局与流式阶段一致、且终态消息文本与已流式内容逐字相同时，才把终态消息 ID 归一回流式 ID 参与校验与合并；布局不一致或内容存在差异时拒绝 ID 变更，按终态 ID 继续校验。终态消息 ID 重复或重标识后的 ID 被复用等身份异常统一抛出 `Responses text identity mismatch` 错误。
+
+---
+
+### Fixed
+
+- **Subagent tool call reconstruction**: In nested sessions where the host strips history, subagents received only a StatefulMarker placeholder assistant message plus new tool results from the second round on; the converted requests previously lacked tool calls paired with those results, causing full-round 400 failures on endpoints such as MiniMax M4 (`tool id not found (2013)`) and DeepSeek (`No tool call found for tool output`). The Anthropic, Responses, and Chat Completions converters now rebuild the missing `tool_use` / `function_call` / `tool_calls` from the calls recorded in the marker. Restored calls join the unified deduplication and ID remapping; the Chat channel sends images and normal messages only after all parallel tool results are returned, preserving the output order of reasoning and tool calls. Rebuilding is deduplicated by call id, so output remains unchanged with complete history. [#467](https://github.com/VicBilibily/GCMP/issues/467)
+- **Responses terminal message identity validation**: Some Responses-compatible endpoints re-emit an assistant message already streamed under a new message ID in `response.completed`, which previously duplicated the delivered text. The terminal message ID is now mapped back to the streamed ID for validation and merging only when the terminal `output` layout matches the streamed phase and the terminal message text is verbatim identical to the streamed content; layout mismatches or content differences reject the ID change, and validation continues under the terminal ID. Identity anomalies such as duplicate terminal message IDs or reuse of a re-identified ID now raise a `Responses text identity mismatch` error.
+
+## [0.29.11] - 2026-12-08
+
+### 新增
+
+- **智谱加油包额度查询**：国内站 Coding Plan 新增加油包查询。状态栏在 5 小时或周限额耗尽时，于括号内显示已生效且未到期的加油包剩余积分（含待接续使用的包），没有可用积分时仍显示 `0%`；悬停与配置面板列出正在扣减的加油包（序号、名称、可用积分、过期时间）。状态栏随加油包到期重绘并触发刷新，历史用量保留查询时的额度，时间按宿主时区显示；某轮查询失败时按无套餐或无数据处理，下一次查询成功后恢复。
+
+### 修复
+
+- **智谱百分比显示**：剩余百分比收敛到 0–100% 并去除浮点长尾。
+
+### 变更
+
+- **智谱余额显示**：有套餐且余额低于 ¥0.01 时摘要不显示余额；确认无套餐时只显示账户余额，余额查询失败显示 `-`，不以加油包积分代替。
+
+---
+
+### Added
+
+- **Zhipu booster pack quota queries**: Coding Plan on the China site now queries booster packs. When the five-hour or weekly quota is exhausted, the status bar shows remaining credits from active, unexpired packs in parentheses, including packs awaiting their turn, and still shows `0%` when no credits are available. The tooltip and config panel list the packs currently being consumed, with row number, name, available credits, and expiry. The status bar redraws as booster packs expire and triggers a refresh, while usage history keeps the values captured at query time and renders times in the host time zone; a round with failed queries is treated as no plan or no data and recovers on the next successful query.
+
+### Fixed
+
+- **Zhipu percentage display**: Remaining percentages are clamped to 0–100% and stripped of floating-point tails.
+
+### Changed
+
+- **Zhipu balance display**: With a plan, the summary hides balances below ¥0.01. When the plan query confirms there is no plan, only the account balance is shown, or `-` if the balance query fails, without substituting booster credits.
+
+## [0.29.10] - 2026-12-04
+
+### 修复
+
+- **MiniMax 额度查询与显示**：兼容新版及按模型分组的额度响应，统一状态栏与历史记录展示；周额度按加成显示，低额度告警按加成前比例判断，有限窗口余额全部未知时不再覆盖已有快照。
+- **MiniMax 搜索结果校验**：HTTP 成功但业务失败或结果格式无效时返回错误，避免误报搜索完成；保留合法空结果。
+- **MiniMax 远端配置兼容**：旧远端清单缺少思考兼容字段时补齐内置默认配置，避免清单覆盖导致兼容设置失效。
+
+### 变更
+
+- **MiniMax 套餐标识**：向导、命令与状态栏统一使用 M Plan 名称，原有订阅密钥、命令 ID 和设置保持兼容。
+
+---
+
+### Fixed
+
+- **MiniMax quota queries and display**: Added support for newer and model-grouped quota responses, with consistent display in the status bar and request history. Weekly quota displays include boosts, while low-quota warnings use the unboosted percentage. Responses with unknown balances for all limited windows no longer overwrite existing snapshots.
+- **MiniMax search result validation**: Business errors and malformed results now fail even when HTTP succeeds, instead of being reported as completed searches. Valid empty results remain supported.
+- **MiniMax remote configuration compatibility**: Older remote catalogs missing thinking compatibility fields now inherit bundled defaults, preventing catalog overrides from dropping those settings.
+
+### Changed
+
+- **MiniMax plan naming**: The wizard, commands, and status bar now use the M Plan name. Existing subscription keys, command IDs, and settings remain compatible.
+
+## [0.29.9] - 2026-12-03
+
+### 新增
+
+- **StepFun 用量与余额查询**：新增 StepFun 套餐用量与账户余额查询，可在状态栏、API Key 管理面板和用量记录中查看套餐剩余额度、重置时间与账户余额。
+
+### 修复
+
+- **Anthropic effort-only 推理档位**：Compatible/Anthropic 通道的 effort-only 模型现将请求的推理档位原样写入 `output_config.effort`，SDK 未声明的档位（如 xhigh）不再被误判为不支持而关闭思考；`none` / `minimal` 仍会关闭思考，非 effort-only 模型沿用既有档位映射。
+
+---
+
+### Added
+
+- **StepFun usage and balance queries**: Added StepFun plan usage and account balance queries. Remaining quota, reset times, and account balance are now visible in the status bar, the API key manager, and request history.
+
+### Fixed
+
+- **Anthropic effort-only reasoning levels**: effort-only models on the Compatible/Anthropic channel now write the requested reasoning effort to `output_config.effort` verbatim; levels not declared by the SDK (such as xhigh) no longer incorrectly disable thinking. `none` / `minimal` still disable thinking, and non-effort-only models keep the existing effort mapping.
+
+## [0.29.8] - 2026-11-25
+
+### 修复
+
+- **DeepSeek 思考回传**：Responses 通道对 DeepSeek 严格回显端点改为只回传明文 `reasoning_text`，不再回传端点不予识别的 `encrypted_content`；停留在工具调用轮次时，思考内容被宿主剥离则补非空占位，避免整轮 400 导致会话卡死。 [#466](https://github.com/VicBilibily/GCMP/issues/466)
+- **思考占位判定**：占位与明文回放改为依据最终请求体中的 `reasoning.effort`、`thinking.type` 和 `enable_thinking` 判定，模型设置、`extraBody` 覆盖、`extraBody: null` 删除及辅助请求降级下的结果与最终请求一致；DeepSeek 系识别改用生效的提供商、模型名与 `baseUrl`，覆盖兼容提供商中映射为 DeepSeek 的模型。
+- **思考明文回放**：非严格回显端点在思考内容被宿主剥离时，仍从会话标记回放明文 reasoning，避免多轮工具调用丢失思考上下文。
+
+---
+
+### Fixed
+
+- **DeepSeek reasoning replay**: The Responses channel now sends only plaintext `reasoning_text` to strict-replay DeepSeek endpoints and no longer sends `encrypted_content`, which those endpoints do not recognize. When a turn stops on a tool call and the host strips its thinking, a non-empty placeholder is injected instead, preventing a 400 that stalls the session. [#466](https://github.com/VicBilibily/GCMP/issues/466)
+- **Reasoning placeholder decision**: Placeholder and plaintext replay decisions now follow the final request body (`reasoning.effort`, `thinking.type`, `enable_thinking`), so results match the outgoing request under model settings, `extraBody` overrides, `extraBody: null` removals, and sub-request downgrades. DeepSeek family detection now uses the effective provider, model name, and `baseUrl`, covering models mapped to DeepSeek behind a compatible provider.
+- **Plaintext reasoning replay**: Non-strict endpoints now replay plaintext reasoning from the session marker when the host strips thinking content, preserving thinking context across tool-call turns.
+
+## [0.29.7] - 2026-11-18
+
+### 新增
+
+- **Responses 系统指令传递**：模型编辑器与模型配置新增 `useRoleDeveloper` 选项。开启后，将系统指令放在 `input` 的首条 `developer` 消息中，使稳定指令可以参与提示缓存；关闭后，仍由 `useInstructions` 决定使用顶层 `instructions` 或首条 `user` 消息。
+- **Responses 推理状态诊断**：服务端返回 `input_transformations` 时，按原因统计被移除的推理项，例如前缀不匹配；日志不记录原始推理内容。
+
+### 修复
+
+- **远程模型清单兼容**：缓存加载或刷新时，同名远程模型未提供 `useRoleDeveloper` 布尔值则保留内置设置，避免旧清单意外关闭该选项；远程显式设置的 `false` 仍可关闭，用户模型覆盖仍优先。
+
+### 备注
+
+- **OpenAI 提示缓存规则**：从 GPT-6.2 起，Responses API 将顶层 `instructions` 放在 `input` 之后。即使其余输入命中缓存，这部分指令仍按未缓存输入计费。OpenAI 建议将可复用指令放在 `input` 的首条 `developer` 消息中，顶层 `instructions` 留给仅在本轮生效的指导。参见 [OpenAI 提示缓存指南](https://developers.openai.com/api/docs/guides/prompt-caching)。
+
+---
+
+### Added
+
+- **Responses system instruction placement**: Added `useRoleDeveloper` to the model editor and model configuration. When enabled, system instructions become the first `developer` message in `input`, making stable instructions eligible for prompt caching. When disabled, `useInstructions` still selects between top-level `instructions` and the first `user` message.
+- **Responses reasoning diagnostics**: When the server returns `input_transformations`, removed reasoning items are counted by reason, such as a prefix mismatch. The original reasoning content is not logged.
+
+### Fixed
+
+- **Remote model catalog compatibility**: On cache load or refresh, a matching remote model without a boolean `useRoleDeveloper` value retains the bundled setting, preventing older catalogs from disabling it unintentionally. An explicit remote `false` can still disable it, and user overrides retain precedence.
+
+### Notes
+
+- **OpenAI prompt caching rules**: Starting with GPT-6.2, the Responses API places top-level `instructions` after `input`. Those tokens are billed as uncached input even when the rest of the prompt hits the cache. OpenAI recommends putting reusable instructions in the first `developer` message in `input` and reserving top-level `instructions` for guidance specific to the current turn. See the [OpenAI prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching).
+
 ## [0.29.6] - 2026-11-02
 
 ### 修复

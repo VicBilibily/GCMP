@@ -13,7 +13,7 @@ import * as vscode from 'vscode';
 import Anthropic from '@anthropic-ai/sdk';
 import { sanitizeToolSchema } from '../../utils/text/schemaSanitizer';
 import { Logger } from '../../utils/runtime/logger';
-import { decodeStatefulMarker } from '../stateful/statefulMarker';
+import { decodeStatefulMarker, getReplayableToolCalls } from '../stateful/statefulMarker';
 import { shouldInjectReasoningPlaceholder } from '../reasoningPlaceholder';
 import { isEncryptedReasoningOriginMatch } from '../openai/encryptedReasoning';
 import type {
@@ -122,6 +122,16 @@ function contentBlockSupportsCacheControl(
     block: ContentBlockParam
 ): block is Exclude<ContentBlockParam, ThinkingBlockParam | RedactedThinkingBlockParam> {
     return block.type !== 'thinking' && block.type !== 'redacted_thinking';
+}
+
+/** marker 里保存的是工具入参 JSON 字符串；恢复成 Anthropic 要求的对象形态 */
+function parseToolArgumentsJson(argumentsJson: string): unknown {
+    try {
+        const parsed = JSON.parse(argumentsJson);
+        return typeof parsed === 'object' && parsed !== null ? parsed : {};
+    } catch {
+        return {};
+    }
 }
 
 /**
@@ -372,6 +382,31 @@ function apiMessageToAnthropicContent(
                     signature: markerThinking?.signature || ''
                 } as ThinkingBlockParam);
             }
+        }
+    }
+
+    // stateful 增量历史里宿主只回传 marker 与 tool_result，assistant 的 tool_use 被剥离；
+    // 从 marker 重建本轮工具调用，否则 Anthropic 兼容端点（如 MiniMax）会报
+    // "tool result's tool id ... not found (2013)"。
+    if (message.role === vscode.LanguageModelChatMessageRole.Assistant) {
+        const markerToolCalls = getReplayableToolCalls(content, {
+            provider: currentOrigin.provider,
+            sdkMode: 'anthropic'
+        });
+        const emittedToolCallIds = new Set(
+            otherBlocks.filter(block => block.type === 'tool_use').map(block => (block as { id?: string }).id)
+        );
+        for (const call of markerToolCalls) {
+            if (emittedToolCallIds.has(call.id)) {
+                continue;
+            }
+            emittedToolCallIds.add(call.id);
+            otherBlocks.push({
+                type: 'tool_use',
+                id: call.id,
+                name: call.name,
+                input: parseToolArgumentsJson(call.argumentsJson)
+            } as ContentBlockParam);
         }
     }
 

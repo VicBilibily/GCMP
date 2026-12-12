@@ -6,11 +6,9 @@ English | **[中文](README.md)**
 [![License](https://img.shields.io/badge/License-MIT-orange)](https://github.com/VicBilibily/GCMP/blob/main/LICENSE)
 
 > [!IMPORTANT]
-> **Maintenance Mode and EOL**: VS Code has moved to the Copilot harness. The [VS Code 1.146 announcement](https://code.visualstudio.com/updates/v1_146#_copilot-harness-and-deprecation-of-the-local-harness) deprecates the Local harness and schedules its removal for **February 2027**.
->
-> GCMP therefore enters maintenance mode effective immediately: **no new features will be added**. Only basic maintenance will continue until the Local harness is removed, when GCMP reaches end of life (EOL).
+> **Maintenance status update**: The [VS Code 1.146 announcement](https://code.visualstudio.com/updates/v1_146#_copilot-harness-and-deprecation-of-the-local-harness) deprecates the Local harness and schedules its removal for **February 2027**.
 
-> **Future direction**: From the perspective of this project's usage and maintenance needs, there is not yet a smooth, compatible migration path from the existing Local-mode ecosystem to the Copilot harness. GCMP will therefore **not pursue further Copilot harness adaptation**. The plan is to move to **DeepSeek Harness**.
+> **Current progress**: Because other harnesses have not integrated well into IDE workflows, GCMP **has resumed active maintenance** and is now implementing **Copilot Harness compatibility**. Until that work is complete, Local Agent remains the stable option; progress and known limitations will be tracked in the release notes.
 
 Integrates leading Chinese AI model providers into GitHub Copilot Chat, giving developers richer, more locally-tuned AI coding assistant options.
 Currently supports **ZhipuAI**, **MiniMax**, **MoonshotAI**, **DeepSeek**, **Alibaba Cloud DashScope**, **Volcengine**, **Tencent Cloud**, **Xiaomi MiMo**, **Baidu Qianfan**, **StepFun**, **Ant Ling**, **XunFei Astron**, and **LongCat** as native providers.
@@ -37,7 +35,7 @@ Search for `GCMP` in the VS Code Extension Marketplace, or use the identifier: [
 
 VS Code uses background models for **utility tasks** like title generation, commit messages, search, and intent detection. GCMP does not override defaults owned by VS Code or other extensions. When utility models are not fully configured and the main-agent fallback is not enabled, startup guidance offers manual configuration of `chat.utilityModel` and `chat.utilitySmallModel`, or sets `chat.byokUtilityModelDefault` to `mainAgent` after you confirm. GCMP features such as commit message generation and vision analysis still require their own model selections.
 
-GCMP will not pursue further Copilot harness adaptation. Until the Local harness is removed, select Local Agent to continue using GCMP. Startup guidance recommends switching to Local Agent only when no related global chat preference has been set; an explicit enabled or disabled setting suppresses the prompt. You can still select the mode in Auxiliary Preferences. Settings are saved globally only after confirmation, without changing workspace settings. Existing chats may require starting a new chat and selecting Local Agent again.
+GCMP is implementing Copilot Harness compatibility. Until that work is complete, select Local Agent for stable use. Startup guidance recommends switching to Local Agent only when no related global chat preference has been set; an explicit enabled or disabled setting suppresses the prompt. You can still select the mode in Auxiliary Preferences. Settings are saved globally only after confirmation, without changing workspace settings. Existing chats may require starting a new chat and selecting Local Agent again.
 
 > 💡 **Quick configuration entry**: hover the Token-usage icon in the status bar and click the `Set auxiliary preferences` link at the bottom of the daily-statistics popup to open a visual panel for unified configuration of all the models below. You can also run `GCMP: Set Auxiliary Preferences` from the command palette.
 
@@ -101,8 +99,8 @@ GCMP will not pursue further Copilot harness adaptation. Until the Local harness
 
 - **Model list**: See [config/zhipu.json](src/providers/config/zhipu.json) (Coding Plan / PayGo / Free models).
 - **Plans**: [Coding Plan](https://bigmodel.cn/glm-coding).
-    - **Usage tracking**: Status bar displays remaining cycle quota for GLM Coding Plan.
-- **Balance query**: Status bar displays account balance alongside usage; tooltip and config panel show total recharge, granted amount, total spend, and available balance.
+    - **Usage tracking**: The status bar shows remaining GLM Coding Plan quota; the China site also supports booster credits and in-use pack lists.
+- **Balance query**: Shows account balance in the status bar, with details in the tooltip and config panel.
 - **International site**: Supports switching to the [international site (z.ai)](https://z.ai/model-api).
 - **Search**: Integrated `Web Search MCP` and `Web Search API`, supports `#zhipuWebSearch` for web searches.
     - `Web Search MCP` mode is enabled by default. Coding Plan includes: Lite (100/month), Pro (1,000/month), Max (4,000/month).
@@ -110,11 +108,9 @@ GCMP will not pursue further Copilot harness adaptation. Until the Local harness
 
 ### [**MiniMax**](https://platform.minimaxi.com/login)
 
-- **Model list**: See [config/minimax.json](src/providers/config/minimax.json) (Token Plan / PayGo).
-- **Plans**: [Token Plan](https://platform.minimaxi.com/subscribe/token-plan).
-    - **Search**: Integrated Token Plan web search tool, supports `#minimaxWebSearch`.
-    - **Usage tracking**: Status bar displays remaining Token Plan quota.
-    - **International site**: Supports [international Token Plan](https://platform.minimax.io/subscribe/token-plan).
+- **Model list**: See [config/minimax.json](src/providers/config/minimax.json).
+- **Plans**: Supports [M Plan](https://platform.minimax.io/docs/m-plan/intro), [legacy Token Plan](https://platform.minimax.io/docs/m-plan/token-plan-notice), and pay-as-you-go. Existing subscription keys can be reused.
+- **Subscription features**: Use `#minimaxWebSearch`, view remaining quota in the status bar, and switch between China and international endpoints in the wizard.
 
 ### [**MoonshotAI**](https://platform.kimi.com/)
 
@@ -159,8 +155,8 @@ GCMP will not pursue further Copilot harness adaptation. Until the Local harness
 ### [**StepFun**](https://platform.stepfun.com/)
 
 - **Model list**: See [config/stepfun.json](src/providers/config/stepfun.json) ([Step Plan](https://platform.stepfun.com/step-plan) / PayGo).
-- **Search**: Integrated `#stepfunWebSearch` MCP web search tool with category filtering.
-    - Step Plan subscriptions use MCP; non-subscription users use standard pay-per-request billing.
+- **Usage and balance**: View remaining quota, reset times, and account balance in the status bar, API key manager, and request history.
+- **Web search**: `#stepfunWebSearch` supports category filters and works with a Step Plan subscription or pay-per-request billing.
 
 ### [**Ant Ling**](https://www.ant-ling.com/)
 
@@ -219,6 +215,8 @@ npm install -g @openai/codex@latest
 - **Supported models**: See [config/codex.json](src/providers/config/codex.json).
 - **Usage tracking**: Status bar displays remaining ChatGPT subscription cycle quota.
 - **Independent proxy settings**: use this machine's `gcmp.machineOverrides.codex.proxy` to assign a dedicated proxy for Codex requests without affecting other machines.
+- **Responses system instructions and caching**: `useRoleDeveloper: true` places system instructions in the first `developer` message in `input` and takes precedence over `useInstructions`. It applies only to `openai-responses` and requires a model that supports the role. When disabled or omitted, `useInstructions: true` uses top-level `instructions`; otherwise, the first `user` message is used. Placement is no longer inferred from the model name. The Codex GPT-6.2 Sol / Astra presets explicitly enable `useRoleDeveloper` to make repeated instructions eligible for caching; you can enable it for other compatible models. The model editor exposes a checkbox under Advanced Settings, and the field is also available in custom models and model overrides. Request-scoped guidance supplied through `extraBody.instructions` stays at the top level. Keep conversation history, tool results, and tool definitions stable; see [OpenAI's prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching). This does not guarantee a fixed cache-hit rate.
+- **Reasoning diagnostics**: When the server supplies `input_transformations`, the output log entry `Responses API reasoning removals` counts removed reasoning items by reason, such as `prefix_mismatch`, without logging the original items. Removals consisting only of normal `turn_boundary` entries use Debug level; other removal reasons use Warning level.
 
 ```json
 {

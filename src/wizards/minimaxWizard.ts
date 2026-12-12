@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  MiniMax 配置向导
- *  提供交互式向导来配置普通密钥和 Token Plan 专用密钥，支持接入点（站点）选择
+ *  提供交互式向导来配置普通密钥和 M Plan 专用密钥，支持接入点（站点）选择
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
@@ -39,24 +39,24 @@ export class MiniMaxWizard extends BaseWizard {
                         value: 'normal'
                     },
                     {
-                        label: t('$(key) Set Token Plan API key', '$(key) 设置 Token Plan 专用密钥'),
-                        detail: t('Used for MiniMax-M3 (Token Plan) models', '用于 MiniMax-M3 (Token Plan) 模型'),
+                        label: t('$(key) Set M Plan API key', '$(key) 设置 M Plan 专用密钥'),
+                        detail: t('Used for M Plan models such as MiniMax-M4', '用于 MiniMax-M4 等 M Plan 模型'),
                         value: 'coding'
                     },
                     {
                         label: t('$(check-all) Set both keys', '$(check-all) 同时设置两种密钥'),
                         detail: t(
-                            'Configure the standard key and Token Plan key in order',
-                            '按顺序配置普通密钥和 Token Plan 密钥'
+                            'Configure the standard key and M Plan key in order',
+                            '按顺序配置普通密钥和 M Plan 密钥'
                         ),
                         value: 'both'
                     },
                     {
-                        label: t('$(globe) Set Token Plan endpoint', '$(globe) 设置 Token Plan 接入点'),
+                        label: t('$(globe) Set M Plan endpoint', '$(globe) 设置 M Plan 接入点'),
                         description: t('Current: {0}', '当前：{0}', endpointLabel),
                         detail: t(
-                            'Set the endpoint for Token Plan: China site (minimaxi.com) or global site (minimax.io)',
-                            '设置 Token Plan 接入的站点：国内站 (minimaxi.com) 或国际站 (minimax.io)'
+                            'Set the endpoint for M Plan: China site (minimaxi.com) or global site (minimax.io)',
+                            '设置 M Plan 接入的站点：国内站 (minimaxi.com) 或国际站 (minimax.io)'
                         ),
                         value: 'endpoint'
                     }
@@ -110,20 +110,20 @@ export class MiniMaxWizard extends BaseWizard {
     }
 
     /**
-     * 设置 Token Plan 专用密钥
+     * 设置 M Plan 专用密钥
      */
     static async setCodingPlanApiKey(displayName: string, codingKeyTemplate?: string): Promise<void> {
         const apiKeySet = await this.promptForApiKey({
             providerKey: this.TOKEN_PLAN_KEY,
             prompt: t(
-                'Enter the Token Plan API key for {0} (leave empty to clear)',
-                '请输入 {0} 的 Token Plan 专用 API Key（留空可清除）',
+                'Enter the M Plan API key for {0} (leave empty to clear)',
+                '请输入 {0} 的 M Plan 专用 API Key（留空可清除）',
                 displayName
             ),
-            title: t('Set {0} Token Plan API key', '设置 {0} Token Plan 专用 API Key', displayName),
+            title: t('Set {0} M Plan API key', '设置 {0} M Plan 专用 API Key', displayName),
             placeHolder: codingKeyTemplate,
-            successMessage: t('{0} Token Plan API key set', '{0} Token Plan 专用 API Key 已设置', displayName),
-            clearMessage: t('{0} Token Plan API key cleared', '{0} Token Plan 专用 API Key 已清除', displayName),
+            successMessage: t('{0} M Plan API key set', '{0} M Plan 专用 API Key 已设置', displayName),
+            clearMessage: t('{0} M Plan API key cleared', '{0} M Plan 专用 API Key 已清除', displayName),
             loggerName: displayName
         });
 
@@ -137,7 +137,7 @@ export class MiniMaxWizard extends BaseWizard {
     }
 
     /**
-     * 选择 Token Plan 接入点（国内/国际站）
+     * 选择 M Plan 接入点（国内/国际站）
      */
     static async setCodingPlanEndpoint(displayName: string): Promise<void> {
         try {
@@ -153,14 +153,14 @@ export class MiniMaxWizard extends BaseWizard {
                     }
                 ],
                 {
-                    title: t('{0} (Token Plan) endpoint selection', '{0} (Token Plan) 接入点选择', displayName),
+                    title: t('{0} (M Plan) endpoint selection', '{0} (M Plan) 接入点选择', displayName),
                     placeHolder: t('Select an endpoint', '请选择接入点'),
                     canPickMany: false
                 }
             );
 
             if (!choice) {
-                Logger.debug(`User cancelled ${displayName} Token Plan endpoint selection`);
+                Logger.debug(`User cancelled ${displayName} M Plan endpoint selection`);
                 return;
             }
 
@@ -168,19 +168,19 @@ export class MiniMaxWizard extends BaseWizard {
             await this.saveCodingPlanSite(choice.value);
 
             const siteLabel = choice.value === 'minimax.io' ? t('Global site', '国际站') : t('China site', '国内站');
-            Logger.info(`${displayName} Token Plan endpoint set to: ${siteLabel}`);
+            Logger.info(`${displayName} M Plan endpoint set to: ${siteLabel}`);
             vscode.window.showInformationMessage(
-                t('{0} Token Plan endpoint set to: {1}', '{0} Token Plan 接入点已设置为: {1}', displayName, siteLabel)
+                t('{0} M Plan endpoint set to: {1}', '{0} M Plan 接入点已设置为: {1}', displayName, siteLabel)
             );
         } catch (error) {
             Logger.error(
-                `Failed to set Token Plan endpoint: ${error instanceof Error ? error.message : t('Unknown error', '未知错误')}`
+                `Failed to set M Plan endpoint: ${error instanceof Error ? error.message : t('Unknown error', '未知错误')}`
             );
         }
     }
 
     /**
-     * 保存 Token Plan 接入点配置
+     * 保存 M Plan 接入点配置
      */
     static async saveCodingPlanSite(site: MiniMaxConfig['endpoint']): Promise<void> {
         try {
@@ -188,10 +188,10 @@ export class MiniMaxWizard extends BaseWizard {
 
             // 保存到 gcmp.minimax.endpoint 配置
             await config.update('endpoint', site, vscode.ConfigurationTarget.Global);
-            Logger.info(`Saved Token Plan endpoint: ${site}`);
+            Logger.info(`Saved M Plan endpoint: ${site}`);
         } catch (error) {
             Logger.error(
-                `Failed to save Token Plan endpoint: ${error instanceof Error ? error.message : t('Unknown error', '未知错误')}`
+                `Failed to save M Plan endpoint: ${error instanceof Error ? error.message : t('Unknown error', '未知错误')}`
             );
             throw error;
         }

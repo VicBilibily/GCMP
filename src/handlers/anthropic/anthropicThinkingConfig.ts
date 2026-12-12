@@ -5,10 +5,14 @@ import type { ModelChatResponseOptions, ModelConfig } from '../../types/sharedTy
 import { canDisableThinking } from '../thinkingSupport';
 
 type AnthropicThinking = Anthropic.MessageCreateParamsStreaming['thinking'];
-type AnthropicOutputConfig = Anthropic.MessageCreateParamsStreaming['output_config'];
+type AnthropicOutputEffort = Exclude<NonNullable<Anthropic.Messages.OutputConfig['effort']>, null>;
+type CompatibleOutputEffort = Exclude<NonNullable<ModelChatResponseOptions['reasoningEffort']>, 'none' | 'minimal'>;
+// 兼容端点可通过 effort-only 使用 SDK 尚未声明的推理档位。
+type AnthropicOutputConfig =
+    | (Omit<Anthropic.Messages.OutputConfig, 'effort'> & { effort?: CompatibleOutputEffort | null })
+    | undefined;
 type AnthropicThinkingType = NonNullable<AnthropicThinking>['type'];
 type CompatibleThinkingType = AnthropicThinkingType | Extract<RequestedThinkingType, 'auto'>;
-type AnthropicOutputEffort = Exclude<NonNullable<Anthropic.Messages.OutputConfig['effort']>, null>;
 type RequestedThinkingType = NonNullable<ModelChatResponseOptions['thinking']>;
 type RequestedReasoningEffort = NonNullable<ModelChatResponseOptions['reasoningEffort']>;
 type ExistingThinking = {
@@ -16,19 +20,30 @@ type ExistingThinking = {
     display?: 'summarized' | 'omitted' | null;
     budget_tokens?: number | null;
 } & Record<string, unknown>;
-type ExistingOutputConfig = (Anthropic.Messages.OutputConfig & Record<string, unknown>) | undefined;
+type ExistingOutputConfig = (NonNullable<AnthropicOutputConfig> & Record<string, unknown>) | undefined;
 
 interface ApplyAnthropicThinkingConfigurationOptions {
     disableThinking?: boolean;
 }
 
+const anthropicEffortMap = {
+    none: undefined,
+    minimal: undefined,
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+    xhigh: 'max',
+    max: 'max'
+} satisfies Record<RequestedReasoningEffort, AnthropicOutputEffort | undefined>;
+
 export function applyAnthropicThinkingConfiguration(
-    params: Pick<Anthropic.MessageCreateParamsStreaming, 'thinking' | 'output_config'>,
-    settings: Pick<ModelChatResponseOptions, 'thinking' | 'reasoningEffort'> | undefined,
+    params: Pick<Anthropic.MessageCreateParamsStreaming, 'thinking'> & { output_config?: AnthropicOutputConfig },
+    settings: (Pick<ModelChatResponseOptions, 'thinking'> & { readonly reasoningEffort?: unknown }) | undefined,
     modelConfig: Pick<ModelConfig, 'thinking' | 'reasoningEffort' | 'thinkingFormat'>,
     options?: ApplyAnthropicThinkingConfigurationOptions
 ): void {
     const effortOnly = modelConfig.thinkingFormat === 'effort-only';
+    const requestedEffort = settings?.reasoningEffort;
     if (settings?.thinking && !effortOnly) {
         const requestedType = settings.thinking;
         params.thinking = buildThinkingConfig(requestedType, params.thinking);
@@ -41,25 +56,29 @@ export function applyAnthropicThinkingConfiguration(
         } else if (requestedType === 'disabled') {
             params.output_config = removeOutputConfigEffort(params.output_config);
         }
-    } else if (settings?.reasoningEffort) {
-        const effort = toAnthropicOutputEffort(settings.reasoningEffort);
-        if (!effort) {
+    } else if (isRequestedReasoningEffort(requestedEffort)) {
+        if (requestedEffort === 'none' || requestedEffort === 'minimal') {
             params.thinking = { type: 'disabled' };
             params.output_config = removeOutputConfigEffort(params.output_config);
         } else {
-            const currentType = normalizeThinkingType(params.thinking);
-            const requestedType: CompatibleThinkingType =
-                currentType === 'enabled' || currentType === 'adaptive' || currentType === 'auto' ? currentType
-                : modelConfig.thinking?.includes('adaptive') === true ? 'adaptive'
-                : 'enabled';
-            params.thinking = buildThinkingConfig(requestedType, params.thinking);
+            if (!effortOnly) {
+                const currentType = normalizeThinkingType(params.thinking);
+                const requestedType: CompatibleThinkingType =
+                    currentType === 'enabled' || currentType === 'adaptive' || currentType === 'auto' ? currentType
+                    : modelConfig.thinking?.includes('adaptive') === true ? 'adaptive'
+                    : 'enabled';
+                params.thinking = buildThinkingConfig(requestedType, params.thinking);
+            }
+            const effort = effortOnly ? requestedEffort : anthropicEffortMap[requestedEffort];
             params.output_config = mergeOutputConfigEffort(params.output_config, effort);
         }
     }
 
-    if (options?.disableThinking && (params.thinking || getOutputConfigEffort(params.output_config))) {
-        // 模型不支持关闭思考时省略 thinking，避免端点拒绝 disabled（如 GLM-5.3）
-        params.thinking = canDisableThinking(modelConfig) ? { type: 'disabled' } : undefined;
+    if (options?.disableThinking && (params.thinking || params.output_config?.effort !== undefined)) {
+        if (params.thinking || params.output_config?.effort != null) {
+            // 模型不支持关闭思考时，省略 thinking 而不是发送 disabled。
+            params.thinking = canDisableThinking(modelConfig) ? { type: 'disabled' } : undefined;
+        }
         params.output_config = removeOutputConfigEffort(params.output_config);
     }
 }
@@ -92,12 +111,12 @@ function buildThinkingConfig(
 
 function mergeOutputConfigEffort(
     outputConfig: AnthropicOutputConfig,
-    effort: AnthropicOutputEffort
+    effort: CompatibleOutputEffort
 ): AnthropicOutputConfig {
     return {
-        ...(outputConfig as ExistingOutputConfig),
+        ...outputConfig,
         effort
-    } as AnthropicOutputConfig;
+    };
 }
 
 function removeOutputConfigEffort(outputConfig: AnthropicOutputConfig): AnthropicOutputConfig {
@@ -114,7 +133,7 @@ function removeOutputConfigEffort(outputConfig: AnthropicOutputConfig): Anthropi
 }
 
 function getOutputConfigEffort(outputConfig: AnthropicOutputConfig): AnthropicOutputEffort | undefined {
-    const effort = (outputConfig as ExistingOutputConfig)?.effort;
+    const effort = outputConfig?.effort;
     switch (effort) {
         case 'low':
         case 'medium':
@@ -126,16 +145,6 @@ function getOutputConfigEffort(outputConfig: AnthropicOutputConfig): AnthropicOu
     }
 }
 
-function toAnthropicOutputEffort(reasoningEffort: RequestedReasoningEffort): AnthropicOutputEffort | undefined {
-    const effortMap: Record<RequestedReasoningEffort, AnthropicOutputEffort | undefined> = {
-        none: undefined,
-        minimal: undefined,
-        low: 'low',
-        medium: 'medium',
-        high: 'high',
-        xhigh: 'max',
-        max: 'max'
-    };
-
-    return effortMap[reasoningEffort];
+function isRequestedReasoningEffort(value: unknown): value is RequestedReasoningEffort {
+    return typeof value === 'string' && Object.hasOwn(anthropicEffortMap, value);
 }

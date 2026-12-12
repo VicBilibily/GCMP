@@ -5,6 +5,7 @@
  *  WebViewMessage: 前端 -> 后端
  *--------------------------------------------------------------------------------------------*/
 
+import type { QuotaMetricDisplayType, QuotaQueryResult, QuotaTable } from '../../quota/types';
 import type { ConfigSetSwitchMode } from '../../utils/config/configSetStore';
 import { isValidBalanceWeight } from '../../utils/config/balanceWeight';
 
@@ -46,8 +47,7 @@ export interface ConfigSetRow {
     isActive: boolean;
 }
 
-/** 用量/余额展示表格（与 src/quota/types.ts 的 QuotaTable 同构） */
-import type { QuotaTable } from '../../quota/types';
+/** 用量/余额展示表格 */
 export type ConfigUsageTable = QuotaTable;
 
 /** 某个 usage entry 的展示项（自定义 provider 多余额场景） */
@@ -62,7 +62,8 @@ export interface ConfigUsageState {
     slot: string;
     id: string;
     supported: boolean;
-    metricType?: 'usage' | 'balance';
+    /** 实际查询结果的指标；尚无新结果时省略。 */
+    metricType?: QuotaQueryResult['metricType'];
     queued?: boolean;
     loading: boolean;
     summary?: string;
@@ -81,11 +82,12 @@ export interface SlotState {
     isMain: boolean;
     hasSite: boolean;
     switchMode: ConfigSetSwitchMode;
+    activationStatus?: 'checking' | 'unknown';
     currentSiteLabel?: string;
     /** 是否支持用量/余额查询（后端判定，前端不自行猜测） */
     hasUsage: boolean;
-    /** 用量展示类型（hasUsage=true 时有值） */
-    usageMetricType?: 'usage' | 'balance';
+    /** 没有查询结果时使用的槽位默认指标（hasUsage=true 时有值）。 */
+    usageMetricType?: QuotaMetricDisplayType;
     rows: ConfigSetRow[];
 }
 
@@ -266,6 +268,7 @@ export type HostMessage =
       }
     | { command: 'selectProvider'; provider: string }
     | { command: 'states'; states: ProviderState[] }
+    | { command: 'slotActivation'; slot: string; activeId?: string; unknown: boolean; switchMode: ConfigSetSwitchMode }
     | { command: 'cliProviders'; cliProviders: CliProviderOption[] }
     | { command: 'cliUsage'; provider: string; usage: CliUsageState }
     | { command: 'configUsages'; configUsages: ConfigUsageState[] }

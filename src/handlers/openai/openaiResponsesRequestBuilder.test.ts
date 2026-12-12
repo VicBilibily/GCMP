@@ -1,6 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import type { ModelChatResponseOptions, ModelConfig } from '../../types/sharedTypes';
 
 const require = createRequire(import.meta.url);
 const NodeModule = require('node:module') as {
@@ -9,11 +10,22 @@ const NodeModule = require('node:module') as {
     };
 };
 
+const vscodeMock = {
+    LanguageModelChatMessageRole: { Assistant: 'assistant', System: 'system', User: 'user' },
+    LanguageModelThinkingPart: class {
+        constructor(public value: string | string[]) {}
+    },
+    LanguageModelTextPart: class {
+        constructor(public value: string) {}
+    }
+};
+
 let builderModulePromise:
     | Promise<{
           applyResponsesSystemMessage: typeof import('./openaiResponsesRequestBuilder').applyResponsesSystemMessage;
           initializeResponsesRequestBody: typeof import('./openaiResponsesRequestBuilder').initializeResponsesRequestBody;
           OpenAIResponsesRequestBuilder: typeof import('./openaiResponsesRequestBuilder').OpenAIResponsesRequestBuilder;
+          OpenAIResponsesMessageConverter: typeof import('./openaiResponsesMessageConverter').OpenAIResponsesMessageConverter;
       }>
     | undefined;
 
@@ -25,14 +37,19 @@ async function getBuilderModule() {
     const originalRequire = NodeModule.prototype.require;
     NodeModule.prototype.require = function (id: string): unknown {
         if (id === 'vscode') {
-            return {};
+            return vscodeMock;
+        }
+        if (id.endsWith('/utils/runtime/logger')) {
+            return { Logger: { trace() {}, debug() {}, info() {}, warn() {}, error() {} } };
         }
         return originalRequire.call(this, id);
     };
 
-    builderModulePromise = import('./openaiResponsesRequestBuilder').finally(() => {
-        NodeModule.prototype.require = originalRequire;
-    });
+    builderModulePromise = import('./openaiResponsesRequestBuilder')
+        .then(async builder => ({ ...builder, ...(await import('./openaiResponsesMessageConverter')) }))
+        .finally(() => {
+            NodeModule.prototype.require = originalRequire;
+        });
 
     return builderModulePromise;
 }
@@ -168,6 +185,142 @@ test('useInstructions=true 时通过 instructions 传递 system message', async 
     assert.equal(requestBody.instructions, 'system rules');
     assert.equal(input.length, 1);
 });
+
+for (const requestModel of ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.2-sol-2026-11-18', 'gpt-6.1-sol', 'o1']) {
+    for (const useInstructions of [true, false, undefined]) {
+        test(`${requestModel} useRoleDeveloper=true 优先于 useInstructions=${useInstructions}`, async () => {
+            const { applyResponsesSystemMessage } = await getBuilderModule();
+            const requestBody: Record<string, unknown> = { model: requestModel, instructions: 'stale' };
+            const question = { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'question' }] };
+            const input = [question];
+
+            applyResponsesSystemMessage({
+                requestBody,
+                responsesMessages: input as never,
+                systemMessage: 'system rules',
+                useInstructions,
+                useRoleDeveloper: true
+            });
+
+            assert.equal(Object.hasOwn(requestBody, 'instructions'), false);
+            assert.equal(input.length, 2);
+            assert.deepEqual(input[0], {
+                type: 'message',
+                role: 'developer',
+                content: [{ type: 'input_text', text: 'system rules' }]
+            });
+            assert.equal(input[1], question);
+        });
+    }
+}
+
+for (const requestModel of ['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.20-sol', 'gpt-6.3-sol', 'glm-5.3']) {
+    for (const useRoleDeveloper of [false, undefined]) {
+        test(`${requestModel} useRoleDeveloper=${useRoleDeveloper} 保留顶层 instructions`, async () => {
+            const { applyResponsesSystemMessage } = await getBuilderModule();
+            const requestBody: Record<string, unknown> = { model: requestModel };
+            const input: never[] = [];
+
+            applyResponsesSystemMessage({
+                requestBody,
+                responsesMessages: input,
+                systemMessage: 'system rules',
+                useInstructions: true,
+                useRoleDeveloper
+            });
+
+            assert.equal(requestBody.instructions, 'system rules');
+            assert.deepEqual(input, []);
+        });
+    }
+}
+
+for (const useInstructions of [false, undefined]) {
+    for (const useRoleDeveloper of [false, undefined]) {
+        test(`6.2 useInstructions=${useInstructions}, useRoleDeveloper=${useRoleDeveloper} 保留 user 消息`, async () => {
+            const { applyResponsesSystemMessage } = await getBuilderModule();
+            const requestBody: Record<string, unknown> = { model: 'gpt-6.2-sol' };
+            const input: unknown[] = [];
+
+            applyResponsesSystemMessage({
+                requestBody,
+                responsesMessages: input as never,
+                systemMessage: 'system rules',
+                useInstructions,
+                useRoleDeveloper
+            });
+
+            assert.equal(requestBody.instructions, undefined);
+            assert.deepEqual(input, [
+                { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'system rules' }] }
+            ]);
+        });
+    }
+}
+
+test('6.2 空系统指令不新增消息，也不移除已有当次 instructions', async () => {
+    const { applyResponsesSystemMessage } = await getBuilderModule();
+    const requestBody: Record<string, unknown> = { model: 'gpt-6.2-sol', instructions: 'turn guidance' };
+    const input: never[] = [];
+
+    applyResponsesSystemMessage({
+        requestBody,
+        responsesMessages: input,
+        systemMessage: '',
+        useInstructions: true,
+        useRoleDeveloper: true
+    });
+
+    assert.equal(requestBody.instructions, 'turn guidance');
+    assert.deepEqual(input, []);
+});
+
+for (const requestModel of ['gpt-6.2-sol', 'gpt-6.1-sol']) {
+    for (const instructions of [undefined, 'turn guidance', null]) {
+        test(`${requestModel} 完整构造按显式开关前置 developer，保留当次 instructions=${instructions}`, async () => {
+            const { OpenAIResponsesRequestBuilder } = await getBuilderModule();
+            const question = { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'question' }] };
+            const sourceMessages = Object.freeze([question]);
+            const builder = new OpenAIResponsesRequestBuilder(
+                'Codex',
+                {
+                    convertMessagesToOpenAIResponses: () => ({
+                        systemMessage: 'stable rules',
+                        messages: [...sourceMessages]
+                    }),
+                    convertToolsToResponses: () => []
+                } as never,
+                'codex'
+            );
+            const extraBody = Object.freeze(instructions === undefined ? {} : { instructions });
+            const { requestBody } = builder.build({
+                model: { id: 'display-alias', name: 'Model' } as never,
+                modelConfig: {
+                    id: 'display-alias',
+                    model: requestModel,
+                    sdkMode: 'openai-responses',
+                    useInstructions: true,
+                    useRoleDeveloper: true,
+                    extraBody
+                } as never,
+                messages: [],
+                options: {} as never,
+                sessionId: 'session-123'
+            });
+
+            assert.equal(requestBody.model, requestModel);
+            assert.equal(requestBody.instructions, typeof instructions === 'string' ? instructions : undefined);
+            assert.equal(Object.hasOwn(requestBody, 'instructions'), typeof instructions === 'string');
+            assert.equal(requestBody.prompt_cache_key, 'session-123');
+            assert.deepEqual(requestBody.input, [
+                { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'stable rules' }] },
+                question
+            ]);
+            assert.deepEqual(sourceMessages, [question]);
+            assert.deepEqual(extraBody, instructions === undefined ? {} : { instructions });
+        });
+    }
+}
 
 test('useInstructions=false 时将 system message 注入首条 user input', async () => {
     const { applyResponsesSystemMessage } = await getBuilderModule();
@@ -646,3 +799,311 @@ test('Compatible Responses 原样发送 auto 服务等级', async () => {
 
     assert.equal(requestBody.service_tier, 'auto');
 });
+
+test('DeepSeek 思考模式请求向消息转换传递 reasoning 占位策略', async () => {
+    const { OpenAIResponsesRequestBuilder } = await getBuilderModule();
+    const captured: unknown[][] = [];
+    const builder = new OpenAIResponsesRequestBuilder(
+        'DeepSeek',
+        {
+            convertMessagesToOpenAIResponses: (...args: unknown[]) => {
+                captured.push(args);
+                return { systemMessage: '', messages: [] };
+            },
+            convertToolsToResponses: () => []
+        } as never,
+        'deepseek'
+    );
+
+    const build = (modelConfiguration: Record<string, unknown>) =>
+        builder.build({
+            model: { id: 'deepseek-flash', name: 'DeepSeek-Flash' } as never,
+            modelConfig: {
+                id: 'deepseek-flash',
+                model: 'deepseek-flash',
+                provider: 'deepseek',
+                sdkMode: 'openai-responses'
+            } as never,
+            messages: [],
+            options: { modelConfiguration } as never,
+            sessionId: 'session-123'
+        });
+
+    build({ reasoningEffort: 'high' });
+    build({ reasoningEffort: 'none' });
+    build({ thinking: 'disabled' });
+
+    assert.deepEqual(
+        captured.map(
+            args => (args[3] as { injectReasoningPlaceholder?: boolean } | undefined)?.injectReasoningPlaceholder
+        ),
+        [true, false, true]
+    );
+});
+
+test('非严格回显模型不启用 reasoning 占位策略', async () => {
+    const { OpenAIResponsesRequestBuilder } = await getBuilderModule();
+    const captured: unknown[][] = [];
+    const builder = new OpenAIResponsesRequestBuilder(
+        'Test Provider',
+        {
+            convertMessagesToOpenAIResponses: (...args: unknown[]) => {
+                captured.push(args);
+                return { systemMessage: '', messages: [] };
+            },
+            convertToolsToResponses: () => []
+        } as never,
+        'openai'
+    );
+
+    builder.build({
+        model: { id: 'gpt-5.4', name: 'GPT-5.4' } as never,
+        modelConfig: { id: 'gpt-5.4', model: 'gpt-5.4', provider: 'openai', sdkMode: 'openai-responses' } as never,
+        messages: [],
+        options: { modelConfiguration: { reasoningEffort: 'high' } } as never,
+        sessionId: 'session-123'
+    });
+
+    assert.equal(
+        (captured[0][3] as { injectReasoningPlaceholder?: boolean } | undefined)?.injectReasoningPlaceholder,
+        false
+    );
+});
+
+const reasoningReplayCases: Array<{
+    name: string;
+    settings: ModelChatResponseOptions;
+    providerKey?: string;
+    modelConfig?: Partial<Pick<ModelConfig, 'id' | 'model' | 'provider' | 'baseUrl'>>;
+    extraBody?: Record<string, unknown>;
+    effortOnly?: boolean;
+    requestKind?: string;
+    effort?: string;
+    thinking?: string;
+    inject: boolean;
+}> = [
+    { name: '默认开启', settings: {}, inject: true },
+    { name: 'high', settings: { reasoningEffort: 'high' }, effort: 'high', thinking: 'enabled', inject: true },
+    { name: 'none', settings: { reasoningEffort: 'none' }, effort: 'none', thinking: 'disabled', inject: false },
+    {
+        name: 'minimal',
+        settings: { reasoningEffort: 'minimal' },
+        effort: 'minimal',
+        thinking: 'disabled',
+        inject: true
+    },
+    {
+        name: 'effort-only minimal',
+        settings: { reasoningEffort: 'minimal' },
+        effortOnly: true,
+        effort: 'minimal',
+        inject: true
+    },
+    {
+        name: 'high 覆盖 disabled',
+        settings: { thinking: 'disabled', reasoningEffort: 'high' },
+        effort: 'high',
+        thinking: 'enabled',
+        inject: true
+    },
+    {
+        name: 'extraBody none',
+        settings: {},
+        extraBody: { reasoning: { effort: 'none' } },
+        effort: 'none',
+        inject: false
+    },
+    {
+        name: 'extraBody disabled',
+        settings: {},
+        extraBody: { thinking: { type: 'disabled' } },
+        thinking: 'disabled',
+        inject: true
+    },
+    { name: 'extraBody enable_thinking=false', settings: {}, extraBody: { enable_thinking: false }, inject: true },
+    {
+        name: 'settings disabled 不关闭 Responses 思考',
+        settings: { thinking: 'disabled' },
+        thinking: 'disabled',
+        inject: true
+    },
+    {
+        name: 'high 覆盖 extraBody none',
+        settings: { reasoningEffort: 'high' },
+        extraBody: { reasoning: { effort: 'none' } },
+        effort: 'high',
+        thinking: 'enabled',
+        inject: true
+    },
+    {
+        name: 'none 覆盖 extraBody high',
+        settings: { reasoningEffort: 'none' },
+        extraBody: { reasoning: { effort: 'high' } },
+        effort: 'none',
+        thinking: 'disabled',
+        inject: false
+    },
+    {
+        name: '辅助请求降级',
+        settings: { reasoningEffort: 'high' },
+        requestKind: 'chat-title',
+        effort: 'none',
+        thinking: 'disabled',
+        inject: false
+    },
+    {
+        name: 'extraBody null 删除 reasoning',
+        settings: { reasoningEffort: 'high' },
+        extraBody: { reasoning: null },
+        thinking: 'enabled',
+        inject: true
+    },
+    {
+        name: 'extraBody null 删除 none 后恢复默认思考',
+        settings: { reasoningEffort: 'none' },
+        extraBody: { reasoning: null },
+        thinking: 'disabled',
+        inject: true
+    },
+    {
+        name: 'extraBody null 删除 thinking',
+        settings: { reasoningEffort: 'none' },
+        extraBody: { thinking: null },
+        effort: 'none',
+        inject: false
+    },
+    {
+        name: 'effort-only 清除 extraBody disabled',
+        settings: {},
+        extraBody: { thinking: { type: 'disabled' } },
+        effortOnly: true,
+        inject: true
+    },
+    {
+        name: 'extraBody minimal',
+        settings: {},
+        extraBody: { reasoning: { effort: 'minimal' } },
+        effort: 'minimal',
+        inject: true
+    },
+    {
+        name: '仅 providerKey 识别 DeepSeek',
+        settings: {},
+        providerKey: 'DeepSeek',
+        modelConfig: { id: 'custom-model', provider: undefined },
+        extraBody: { thinking: { type: 'disabled' } },
+        thinking: 'disabled',
+        inject: true
+    },
+    {
+        name: '模型 provider 覆盖兼容提供商',
+        settings: {},
+        providerKey: 'compatible',
+        modelConfig: { id: 'custom-model', provider: 'DeepSeek' },
+        extraBody: { enable_thinking: false },
+        inject: true
+    },
+    {
+        name: '仅官方 URL 识别 DeepSeek',
+        settings: { thinking: 'disabled' },
+        providerKey: 'compatible',
+        modelConfig: { id: 'custom-model', baseUrl: 'https://API.DEEPSEEK.COM/v1' },
+        thinking: 'disabled',
+        inject: true
+    },
+    {
+        name: '仅模型名前缀识别 DeepSeek',
+        settings: {},
+        providerKey: 'compatible',
+        modelConfig: { id: 'DeepSeek-flash' },
+        extraBody: { enable_thinking: false },
+        inject: true
+    },
+    {
+        name: '映射后的 DeepSeek 模型在删除 none 后恢复默认思考',
+        settings: { reasoningEffort: 'none' },
+        providerKey: 'compatible',
+        modelConfig: { id: 'custom-model', model: 'vendor/DeepSeek-V4-Pro' },
+        extraBody: { reasoning: null },
+        thinking: 'disabled',
+        inject: true
+    },
+    {
+        name: 'MiMo 默认仍补占位',
+        settings: {},
+        providerKey: 'xiaomimimo',
+        modelConfig: { id: 'mimo-v2.5-pro' },
+        inject: true
+    },
+    {
+        name: 'MiMo 保持 thinking disabled 语义',
+        settings: {},
+        providerKey: 'xiaomimimo',
+        modelConfig: { id: 'mimo-v2.5-pro' },
+        extraBody: { thinking: { type: 'disabled' } },
+        thinking: 'disabled',
+        inject: false
+    },
+    {
+        name: 'MiMo 保持 enable_thinking=false 语义',
+        settings: {},
+        providerKey: 'xiaomimimo',
+        modelConfig: { id: 'mimo-v2.5-pro' },
+        extraBody: { enable_thinking: false },
+        inject: false
+    }
+];
+
+for (const scenario of reasoningReplayCases) {
+    test(`Responses reasoning 回放与最终请求一致: ${scenario.name}`, async () => {
+        const { OpenAIResponsesRequestBuilder, OpenAIResponsesMessageConverter } = await getBuilderModule();
+        const providerKey = scenario.providerKey ?? 'deepseek';
+        const modelId = scenario.modelConfig?.id ?? 'deepseek-flash';
+        const converter = new OpenAIResponsesMessageConverter(
+            { isImageMimeType: () => false, createDataUrl: () => '' } as never,
+            'Test Provider'
+        );
+        const builder = new OpenAIResponsesRequestBuilder('Test Provider', converter, providerKey);
+        const { requestBody } = builder.build({
+            model: { id: modelId, name: 'Test Model' } as never,
+            modelConfig: {
+                id: modelId,
+                provider: providerKey,
+                sdkMode: 'openai-responses',
+                thinking: ['enabled', 'disabled'],
+                reasoningEffort: ['high', 'minimal', 'none'],
+                thinkingFormat: scenario.effortOnly ? 'effort-only' : undefined,
+                extraBody: scenario.extraBody,
+                ...scenario.modelConfig
+            } as never,
+            messages: [
+                { role: 'assistant', content: [{ callId: 'call-1', name: 'lookup', input: {} }] },
+                { role: 'user', content: [{ callId: 'call-1', content: [new vscodeMock.LanguageModelTextPart('ok')] }] }
+            ] as never,
+            options: {
+                modelConfiguration: scenario.settings,
+                modelOptions: { requestKind: scenario.requestKind },
+                tools: [{ name: 'lookup', inputSchema: { type: 'object', properties: {} } }]
+            } as never,
+            sessionId: 'session-123'
+        });
+        const input = requestBody.input as Array<{ type: string; call_id?: string }>;
+
+        assert.deepEqual(requestBody.reasoning, scenario.effort ? { effort: scenario.effort } : undefined);
+        assert.deepEqual(requestBody.thinking, scenario.thinking ? { type: scenario.thinking } : undefined);
+        assert.equal(requestBody.enable_thinking, scenario.extraBody?.enable_thinking);
+        assert.deepEqual(
+            input.map(item => item.type),
+            scenario.inject ?
+                ['reasoning', 'function_call', 'function_call_output']
+            :   ['function_call', 'function_call_output']
+        );
+        assert.deepEqual(
+            input.filter(item => item.type === 'reasoning'),
+            scenario.inject ?
+                [{ type: 'reasoning', summary: [], content: [{ type: 'reasoning_text', text: ' ' }] }]
+            :   []
+        );
+        assert.equal(input.at(-1)?.call_id, input.find(item => item.type === 'function_call')?.call_id);
+    });
+}

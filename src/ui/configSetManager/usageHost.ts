@@ -15,8 +15,6 @@ import { buildGrokUsageSummary, buildGrokUsageTable, queryGrokUsage } from '../.
 import {
     queryProviderQuota,
     isQuotaSupportedSlot,
-    getQuotaMetricType,
-    getQuotaMetricLabel,
     resolveQuotaSite,
     formatQuotaLastUpdated
 } from '../../quota/providerQuota';
@@ -29,6 +27,7 @@ const CLI_USAGE_PROVIDERS = new Set(['codex', 'grok']);
 
 /** 单次配额查询超时：前端提示与队列解除共用（挂起的请求会被跳过，不阻塞后续排队项） */
 const QUOTA_QUERY_TIMEOUT_MS = 15000;
+const KEY_READ_TIMEOUT = Symbol('keyReadTimeout');
 
 /** 单个配置用量查询请求（排队调度用） */
 interface UsageRequest {
@@ -39,6 +38,8 @@ interface UsageRequest {
     requestSeq: number;
 }
 
+type PreparedUsageRequest = UsageRequest | (Pick<UsageRequest, 'slot' | 'id' | 'requestSeq'> & { error: string });
+
 /**
  * 用量/余量调度宿主
  * 负责：refreshCliUsage / handleLoadProviderUsage / handleRefreshConfigUsage，
@@ -46,7 +47,7 @@ interface UsageRequest {
  */
 export class UsageHost {
     private providerUsageLoadSeq = 0;
-    private configUsageTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+    private configUsageTimeouts = new Map<string, () => void>();
     private configUsageRequestSeq = new Map<string, number>();
 
     constructor(private readonly ctx: PanelContext) {}
@@ -54,8 +55,8 @@ export class UsageHost {
     /** 面板销毁时调用：作废所有未完成的请求与超时 */
     dispose(): void {
         this.providerUsageLoadSeq += 1;
-        for (const timeout of this.configUsageTimeouts.values()) {
-            clearTimeout(timeout);
+        for (const cancel of this.configUsageTimeouts.values()) {
+            cancel();
         }
         this.configUsageTimeouts.clear();
         this.configUsageRequestSeq.clear();
@@ -147,55 +148,53 @@ export class UsageHost {
 
     async handleLoadProviderUsage(provider: string, isCustom: boolean): Promise<void> {
         const providerUsageLoadSeq = ++this.providerUsageLoadSeq;
-        const configUsages: ConfigUsageState[] = [];
-        const priorityRequests: UsageRequest[] = [];
-        const normalRequests: UsageRequest[] = [];
-
         const slotInfos =
             isCustom ?
                 [{ slot: provider, displayName: getKeyDisplayName(`${provider}.apiKey`), isMain: true }]
             :   listSlots(provider);
 
-        for (const slotInfo of slotInfos) {
-            if (!isQuotaSupportedSlot(slotInfo.slot)) {
-                continue;
+        const reads = slotInfos.flatMap(({ slot }) => {
+            if (!isQuotaSupportedSlot(slot)) {
+                return [];
             }
-
-            const items = ConfigSetStore.list(slotInfo.slot);
-            const activeId = ConfigSetStore.getActiveId(slotInfo.slot);
-            const itemApiKeys = await Promise.all(items.map(item => ConfigSetStore.getApiKey(slotInfo.slot, item.id)));
-            for (const [index, item] of items.entries()) {
-                const configUsageKey = this.getConfigUsageKey(slotInfo.slot, item.id);
-                const apiKey = itemApiKeys[index];
-                if (!apiKey && BalanceQueryManager.requiresApiKey(slotInfo.slot)) {
-                    this.clearConfigUsageTimeout(configUsageKey);
-                    configUsages.push(this.buildMissingKeyUsageState(slotInfo.slot, item.id));
+            const activeId = ConfigSetStore.getActiveId(slot);
+            return ConfigSetStore.list(slot).map(async item => ({
+                active: item.id === activeId,
+                request: await this.prepareUsageRequest(slot, item.id, item.site)
+            }));
+        });
+        const priorityRequests: UsageRequest[] = [];
+        const normalRequests: UsageRequest[] = [];
+        let queries = Promise.resolve();
+        const enqueue = (rows: { active: boolean; request: PreparedUsageRequest }[]) => {
+            const states: ConfigUsageState[] = [];
+            for (const { active, request } of rows) {
+                const { slot, id, requestSeq } = request;
+                if (!this.isCurrentUsageRequest(this.getConfigUsageKey(slot, id), requestSeq, providerUsageLoadSeq)) {
                     continue;
                 }
-
-                const requestSeq = this.nextConfigUsageRequestSeq(configUsageKey);
-                configUsages.push(
-                    this.createConfigUsageState(slotInfo.slot, item.id, { loading: false, queued: true })
-                );
-
-                const request: UsageRequest = {
-                    slot: slotInfo.slot,
-                    id: item.id,
-                    apiKey: apiKey ?? '',
-                    site: resolveQuotaSite(slotInfo.slot, item.site),
-                    requestSeq
-                };
-
-                if (item.id === activeId) {
-                    priorityRequests.push(request);
-                } else {
-                    normalRequests.push(request);
+                if ('error' in request) {
+                    states.push(this.createConfigUsageState(slot, id, { error: request.error, loading: false }));
+                    continue;
                 }
+                states.push(this.createConfigUsageState(slot, id, { loading: false, queued: true }));
+                (active ? priorityRequests : normalRequests).push(request);
+                queries = queries.then(() => {
+                    const next = priorityRequests.shift() ?? normalRequests.shift();
+                    if (next) {
+                        return this.runQueuedConfigUsage(next, providerUsageLoadSeq);
+                    }
+                });
             }
-        }
+            this.postConfigUsages(states);
+        };
 
-        this.postConfigUsages(configUsages);
-        void this.runQueuedProviderUsageRefresh([...priorityRequests, ...normalRequests], providerUsageLoadSeq);
+        if (provider === 'stepfun' && !isCustom) {
+            // 密钥分别就绪即可入队；网络查询仍逐卡串行，并优先选择已就绪的激活卡片。
+            await Promise.all(reads.map(async read => enqueue([await read])));
+        } else {
+            enqueue(await Promise.all(reads));
+        }
     }
 
     async handleRefreshConfigUsage(slot: string, id: string): Promise<void> {
@@ -208,18 +207,18 @@ export class UsageHost {
             return;
         }
 
-        const apiKey = await ConfigSetStore.getApiKey(slot, id);
-        if (!apiKey && BalanceQueryManager.requiresApiKey(slot)) {
-            this.clearConfigUsageTimeout(this.getConfigUsageKey(slot, id));
-            this.postConfigUsages([this.buildMissingKeyUsageState(slot, id)]);
+        const request = await this.prepareUsageRequest(slot, id, item.site);
+        if (!this.isCurrentUsageRequest(this.getConfigUsageKey(slot, id), request.requestSeq)) {
+            return;
+        }
+        if ('error' in request) {
+            this.postConfigUsages([this.createConfigUsageState(slot, id, { error: request.error, loading: false })]);
             return;
         }
 
-        const configUsageKey = this.getConfigUsageKey(slot, id);
-        const requestSeq = this.nextConfigUsageRequestSeq(configUsageKey);
-        this.scheduleConfigUsageTimeout(slot, id, requestSeq);
+        this.scheduleConfigUsageTimeout(slot, id, request.requestSeq);
         this.postConfigUsages([this.createConfigUsageState(slot, id, { loading: true })]);
-        void this.queryAndPostConfigUsage(slot, id, apiKey ?? '', resolveQuotaSite(slot, item.site), requestSeq);
+        void this.queryAndPostConfigUsage(slot, id, request.apiKey, request.site, request.requestSeq);
     }
 
     // ============= 内部辅助 =============
@@ -244,7 +243,7 @@ export class UsageHost {
             slot,
             id,
             supported: true,
-            metricType: options?.metricType ?? getQuotaMetricType(slot),
+            metricType: options?.metricType,
             queued: options?.queued,
             loading: options?.loading ?? false,
             summary: options?.summary,
@@ -256,50 +255,95 @@ export class UsageHost {
         };
     }
 
-    private buildMissingKeyUsageState(slot: string, id: string): ConfigUsageState {
-        return this.createConfigUsageState(slot, id, {
-            loading: false,
-            error: t('This configuration does not have a saved API key.', '该配置当前没有可用的已保存 API Key。')
+    private async prepareUsageRequest(slot: string, id: string, site?: string): Promise<PreparedUsageRequest> {
+        // 以刷新发起顺序为准，不以 SecretStorage 返回的顺序为准。
+        const key = this.getConfigUsageKey(slot, id);
+        const requestSeq = (this.configUsageRequestSeq.get(key) ?? 0) + 1;
+        this.configUsageRequestSeq.set(key, requestSeq);
+        this.clearConfigUsageTimeout(key);
+        const identity = { slot, id, requestSeq };
+        let apiKey: string | undefined;
+        try {
+            const read = ConfigSetStore.getApiKey(slot, id);
+            const value = slot === 'stepfun' ? await this.readKeyWithTimeout(read, key, requestSeq) : await read;
+            if (value === KEY_READ_TIMEOUT) {
+                return {
+                    ...identity,
+                    error: t(
+                        'Reading the saved API key timed out. Please refresh and retry.',
+                        '读取已保存的 API Key 超时，请刷新重试。'
+                    )
+                };
+            }
+            apiKey = value;
+        } catch {
+            return { ...identity, error: t('Unable to read the saved API key.', '无法读取已保存的 API Key。') };
+        }
+        if (!apiKey && BalanceQueryManager.requiresApiKey(slot)) {
+            return {
+                ...identity,
+                error: t('This configuration does not have a saved API key.', '该配置当前没有可用的已保存 API Key。')
+            };
+        }
+        return { ...identity, apiKey: apiKey ?? '', site: resolveQuotaSite(slot, site) };
+    }
+
+    private isCurrentUsageRequest(key: string, requestSeq: number, providerUsageLoadSeq?: number): boolean {
+        return (
+            this.ctx.isAlive() &&
+            this.configUsageRequestSeq.get(key) === requestSeq &&
+            (providerUsageLoadSeq === undefined || this.providerUsageLoadSeq === providerUsageLoadSeq)
+        );
+    }
+
+    private async readKeyWithTimeout(
+        read: Promise<string | undefined>,
+        key: string,
+        requestSeq: number
+    ): Promise<string | undefined | typeof KEY_READ_TIMEOUT> {
+        const timeout = new Promise<typeof KEY_READ_TIMEOUT>(resolve => {
+            const expire = () => resolve(KEY_READ_TIMEOUT);
+            const timer = setTimeout(expire, QUOTA_QUERY_TIMEOUT_MS);
+            this.configUsageTimeouts.set(key, () => {
+                clearTimeout(timer);
+                expire();
+            });
         });
-    }
-
-    private nextConfigUsageRequestSeq(configUsageKey: string): number {
-        const nextSeq = (this.configUsageRequestSeq.get(configUsageKey) ?? 0) + 1;
-        this.configUsageRequestSeq.set(configUsageKey, nextSeq);
-        return nextSeq;
-    }
-
-    private clearConfigUsageTimeout(configUsageKey: string): void {
-        const timeout = this.configUsageTimeouts.get(configUsageKey);
-        if (timeout) {
-            clearTimeout(timeout);
-            this.configUsageTimeouts.delete(configUsageKey);
+        try {
+            return await Promise.race([read, timeout]);
+        } finally {
+            if (this.configUsageRequestSeq.get(key) === requestSeq) {
+                this.clearConfigUsageTimeout(key);
+            }
         }
     }
 
-    private scheduleConfigUsageTimeout(slot: string, id: string, requestSeq: number): void {
+    private clearConfigUsageTimeout(configUsageKey: string): void {
+        this.configUsageTimeouts.get(configUsageKey)?.();
+        this.configUsageTimeouts.delete(configUsageKey);
+    }
+
+    private scheduleConfigUsageTimeout(
+        slot: string,
+        id: string,
+        requestSeq: number,
+        providerUsageLoadSeq?: number
+    ): void {
         const configUsageKey = this.getConfigUsageKey(slot, id);
         this.clearConfigUsageTimeout(configUsageKey);
-        this.configUsageTimeouts.set(
-            configUsageKey,
-            setTimeout(() => {
-                if (this.configUsageRequestSeq.get(configUsageKey) !== requestSeq) {
-                    return;
-                }
-                this.configUsageTimeouts.delete(configUsageKey);
-                this.postConfigUsages([
-                    this.createConfigUsageState(slot, id, {
-                        loading: false,
-                        summary: t('Unable to load {0} data', '暂时无法加载{0}数据', getQuotaMetricLabel(slot)),
-                        error: t(
-                            '{0} query timed out. Please refresh and retry.',
-                            '{0}查询超时，请手动刷新重试。',
-                            getQuotaMetricLabel(slot)
-                        )
-                    })
-                ]);
-            }, QUOTA_QUERY_TIMEOUT_MS)
-        );
+        const timer = setTimeout(() => {
+            this.configUsageTimeouts.delete(configUsageKey);
+            if (!this.isCurrentUsageRequest(configUsageKey, requestSeq, providerUsageLoadSeq)) {
+                return;
+            }
+            this.postConfigUsages([
+                this.createConfigUsageState(slot, id, {
+                    loading: false,
+                    error: t('Query timed out. Please refresh and retry.', '查询超时，请手动刷新重试。')
+                })
+            ]);
+        }, QUOTA_QUERY_TIMEOUT_MS);
+        this.configUsageTimeouts.set(configUsageKey, () => clearTimeout(timer));
     }
 
     /**
@@ -340,11 +384,7 @@ export class UsageHost {
                 // 查询挂起超时：超时提示已由 timer 下发，这里仅解除队列阻塞
                 return;
             }
-            if (
-                !this.ctx.isAlive() ||
-                this.configUsageRequestSeq.get(configUsageKey) !== requestSeq ||
-                (providerUsageLoadSeq !== undefined && this.providerUsageLoadSeq !== providerUsageLoadSeq)
-            ) {
+            if (!this.isCurrentUsageRequest(configUsageKey, requestSeq, providerUsageLoadSeq)) {
                 return;
             }
             this.clearConfigUsageTimeout(configUsageKey);
@@ -361,11 +401,7 @@ export class UsageHost {
                 })
             ]);
         } catch (error) {
-            if (
-                !this.ctx.isAlive() ||
-                this.configUsageRequestSeq.get(configUsageKey) !== requestSeq ||
-                (providerUsageLoadSeq !== undefined && this.providerUsageLoadSeq !== providerUsageLoadSeq)
-            ) {
+            if (!this.isCurrentUsageRequest(configUsageKey, requestSeq, providerUsageLoadSeq)) {
                 return;
             }
             this.clearConfigUsageTimeout(configUsageKey);
@@ -374,40 +410,19 @@ export class UsageHost {
                 this.createConfigUsageState(slot, id, {
                     loading: false,
                     queued: false,
-                    summary: t('Unable to load {0} data', '暂时无法加载{0}数据', getQuotaMetricLabel(slot)),
                     error: errorMessage
                 })
             ]);
         }
     }
 
-    private async runQueuedProviderUsageRefresh(requests: UsageRequest[], providerUsageLoadSeq: number): Promise<void> {
-        for (const request of requests) {
-            if (!this.ctx.isAlive() || this.providerUsageLoadSeq !== providerUsageLoadSeq) {
-                return;
-            }
-
-            const configUsageKey = this.getConfigUsageKey(request.slot, request.id);
-            if (this.configUsageRequestSeq.get(configUsageKey) !== request.requestSeq) {
-                continue;
-            }
-
-            this.scheduleConfigUsageTimeout(request.slot, request.id, request.requestSeq);
-            this.postConfigUsages([
-                this.createConfigUsageState(request.slot, request.id, {
-                    loading: true,
-                    queued: false
-                })
-            ]);
-
-            await this.queryAndPostConfigUsage(
-                request.slot,
-                request.id,
-                request.apiKey,
-                request.site,
-                request.requestSeq,
-                providerUsageLoadSeq
-            );
+    private async runQueuedConfigUsage(request: UsageRequest, providerUsageLoadSeq: number): Promise<void> {
+        const { slot, id, requestSeq, apiKey, site } = request;
+        if (!this.isCurrentUsageRequest(this.getConfigUsageKey(slot, id), requestSeq, providerUsageLoadSeq)) {
+            return;
         }
+        this.scheduleConfigUsageTimeout(slot, id, requestSeq, providerUsageLoadSeq);
+        this.postConfigUsages([this.createConfigUsageState(slot, id, { loading: true, queued: false })]);
+        await this.queryAndPostConfigUsage(slot, id, apiKey, site, requestSeq, providerUsageLoadSeq);
     }
 }

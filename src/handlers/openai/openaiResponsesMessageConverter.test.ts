@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -741,4 +741,436 @@ test('Responses 空工具图片明确说明无法投递且不产生图片消息'
         output: UNSUPPORTED_IMAGE_PLACEHOLDER,
         status: 'completed'
     });
+});
+
+test('非严格回显端点在 ThinkingPart 被剥离时仍从 marker 回放明文', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    createMarkerPart({
+                        provider: 'compatible',
+                        modelId: 'glm-5.3',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: 'response-1',
+                        completeThinking: '完整思考'
+                    }),
+                    new vscodeMock.LanguageModelTextPart('answer')
+                ]
+            }
+        ] as never,
+        { id: 'glm-5.3', model: 'glm-5.3', provider: 'compatible' } as never,
+        { provider: 'compatible', modelId: 'glm-5.3' }
+    );
+
+    assert.deepEqual(result.messages, [
+        { type: 'reasoning', summary: [], content: [{ type: 'reasoning_text', text: '完整思考' }] },
+        {
+            type: 'message',
+            role: 'assistant',
+            status: 'completed',
+            content: [{ type: 'output_text', text: 'answer' }]
+        }
+    ]);
+});
+
+for (const modelConfig of [
+    { id: 'gpt-5.4' },
+    { id: 'glm-5.3', extraBody: { include: null } },
+    { id: 'glm-5.3', extraBody: { include: [] } }
+]) {
+    test(`marker 明文回退保留回放限制: ${JSON.stringify(modelConfig)}`, async () => {
+        const { OpenAIResponsesMessageConverter } = await getConverterModule();
+        const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+        const result = converter.convertMessagesToOpenAIResponses(
+            [
+                {
+                    role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                    content: [
+                        createMarkerPart({
+                            provider: 'compatible',
+                            modelId: modelConfig.id,
+                            sdkMode: 'openai-responses',
+                            sessionId: 'session-1',
+                            responseId: 'response-1',
+                            completeThinking: '完整思考'
+                        })
+                    ]
+                }
+            ] as never,
+            modelConfig as never,
+            { provider: 'compatible', modelId: modelConfig.id }
+        );
+
+        assert.deepEqual(result.messages, []);
+    });
+}
+
+const deepSeekConfig = {
+    id: 'deepseek-flash',
+    model: 'deepseek-flash',
+    provider: 'deepseek',
+    baseUrl: 'https://api.deepseek.com/v1'
+};
+
+test('思考内容被剥离的工具轮次补非空 reasoning 占位（DeepSeek 严格回显）', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [{ callId: 'call-1', name: 'read_file', input: { path: 'a.ts' } }]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'call-1', content: [{ value: 'ok' }] }]
+            }
+        ] as never,
+        deepSeekConfig as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' },
+        { injectReasoningPlaceholder: true }
+    );
+
+    assert.deepEqual(result.messages[0], {
+        type: 'reasoning',
+        summary: [],
+        content: [{ type: 'reasoning_text', text: ' ' }]
+    });
+    assert.equal(result.messages[1].type, 'function_call');
+});
+
+test('已有可回放思考内容时不补占位', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    new vscodeMock.LanguageModelThinkingPart('真实思考'),
+                    { callId: 'call-1', name: 'read_file', input: { path: 'a.ts' } }
+                ]
+            }
+        ] as never,
+        deepSeekConfig as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' },
+        { injectReasoningPlaceholder: true }
+    );
+
+    assert.deepEqual(result.messages[0], {
+        type: 'reasoning',
+        summary: [],
+        content: [{ type: 'reasoning_text', text: '真实思考' }]
+    });
+});
+
+test('未开启占位策略时不为缺失思考的工具轮次插入 reasoning', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [{ callId: 'call-1', name: 'read_file', input: { path: 'a.ts' } }]
+            }
+        ] as never,
+        deepSeekConfig as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' }
+    );
+
+    assert.equal(
+        result.messages.some(item => item.type === 'reasoning'),
+        false
+    );
+});
+
+test('DeepSeek 严格回显通道不回传 encrypted_content，改用非空明文占位', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    createThinkingPart({
+                        redactedData: 'cipher-text',
+                        reasoningId: 'rs_1',
+                        provider: 'deepseek',
+                        modelId: 'deepseek-flash'
+                    }),
+                    { callId: 'call-1', name: 'read_file', input: { path: 'a.ts' } }
+                ]
+            }
+        ] as never,
+        deepSeekConfig as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' },
+        { injectReasoningPlaceholder: true }
+    );
+
+    assert.deepEqual(result.messages[0], {
+        type: 'reasoning',
+        summary: [],
+        content: [{ type: 'reasoning_text', text: ' ' }]
+    });
+    assert.equal(
+        result.messages.some(item => (item as { encrypted_content?: string }).encrypted_content !== undefined),
+        false
+    );
+});
+
+test('DeepSeek 严格回显通道优先回传明文思考而非密文', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    createThinkingPart({
+                        redactedData: 'cipher-text',
+                        reasoningId: 'rs_1',
+                        provider: 'deepseek',
+                        modelId: 'deepseek-flash'
+                    }),
+                    new vscodeMock.LanguageModelThinkingPart('真实思考'),
+                    { callId: 'call-1', name: 'read_file', input: { path: 'a.ts' } }
+                ]
+            }
+        ] as never,
+        deepSeekConfig as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' },
+        { injectReasoningPlaceholder: true }
+    );
+
+    assert.deepEqual(result.messages[0], {
+        type: 'reasoning',
+        summary: [],
+        content: [{ type: 'reasoning_text', text: '真实思考' }]
+    });
+});
+
+test('非严格回显端点仍回传 encrypted_content', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    createThinkingPart({
+                        redactedData: 'cipher-text',
+                        reasoningId: 'rs_1',
+                        provider: 'openai',
+                        modelId: 'gpt-5.4'
+                    })
+                ]
+            }
+        ] as never,
+        { id: 'gpt-5.4', model: 'gpt-5.4', provider: 'openai', extraBody: gptIncludeEnabled } as never,
+        { provider: 'openai', modelId: 'gpt-5.4' }
+    );
+
+    assert.deepEqual(result.messages, [
+        { type: 'reasoning', summary: [], encrypted_content: 'cipher-text', id: 'rs_1' }
+    ]);
+});
+
+test('Responses 从 marker 重建被 stateful 增量剥离的 function_call，孤立 tool output 不再出现', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    createMarkerPart({
+                        provider: 'deepseek',
+                        modelId: 'deepseek-flash',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: 'response-1',
+                        toolCalls: [
+                            {
+                                id: 'call_00_probe',
+                                name: 'powershell',
+                                argumentsJson: '{"command":"Get-Date"}'
+                            }
+                        ]
+                    })
+                ]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'call_00_probe', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+            }
+        ] as never,
+        { id: 'deepseek-flash', model: 'deepseek-flash', provider: 'deepseek' } as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' }
+    );
+
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call'),
+        [
+            {
+                type: 'function_call',
+                call_id: 'call_00_probe',
+                name: 'powershell',
+                arguments: '{"command":"Get-Date"}',
+                status: 'completed'
+            }
+        ]
+    );
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call_output'),
+        [{ type: 'function_call_output', call_id: 'call_00_probe', output: 'ok', status: 'completed' }]
+    );
+});
+
+for (const strippedTurns of [
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true]
+]) {
+    test(`Responses marker 调用沿用跨轮次 ID 重映射（剥离=${strippedTurns.join(',')}）`, async () => {
+        const { OpenAIResponsesMessageConverter } = await getConverterModule();
+        const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+        const history = strippedTurns.flatMap((stripped, index) => [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    ...(stripped ? [] : [{ callId: 'repeat', name: 'probe', input: { index } }]),
+                    createMarkerPart({
+                        provider: 'openai',
+                        modelId: 'gpt-5.4',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: `response-${index}`,
+                        toolCalls: [{ id: 'repeat', name: 'probe', argumentsJson: JSON.stringify({ index }) }]
+                    })
+                ]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'repeat', content: [new vscodeMock.LanguageModelTextPart(`result-${index}`)] }]
+            }
+        ]);
+        const snapshot = JSON.stringify(history);
+        const result = converter.convertMessagesToOpenAIResponses(history as never, undefined, {
+            provider: 'openai',
+            modelId: 'gpt-5.4'
+        });
+
+        assert.deepEqual(result.messages, [
+            { type: 'function_call', call_id: 'repeat', name: 'probe', arguments: '{"index":0}', status: 'completed' },
+            { type: 'function_call_output', call_id: 'repeat', output: 'result-0', status: 'completed' },
+            {
+                type: 'function_call',
+                call_id: 'repeat__gcmpDup2',
+                name: 'probe',
+                arguments: '{"index":1}',
+                status: 'completed'
+            },
+            { type: 'function_call_output', call_id: 'repeat__gcmpDup2', output: 'result-1', status: 'completed' }
+        ]);
+        assert.equal(JSON.stringify(history), snapshot);
+    });
+}
+
+for (const completeThinking of [undefined, '完整思考']) {
+    test(`Responses marker 恢复工具调用前回传 reasoning（已有思考=${completeThinking !== undefined}）`, async () => {
+        const { OpenAIResponsesMessageConverter } = await getConverterModule();
+        const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+        const result = converter.convertMessagesToOpenAIResponses(
+            [
+                {
+                    role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                    content: [
+                        createMarkerPart({
+                            provider: 'deepseek',
+                            modelId: 'deepseek-flash',
+                            sdkMode: 'openai-responses',
+                            sessionId: 'session-1',
+                            responseId: 'response-1',
+                            completeThinking,
+                            toolCalls: [{ id: 'call-1', name: 'probe', argumentsJson: '{}' }]
+                        })
+                    ]
+                },
+                {
+                    role: vscodeMock.LanguageModelChatMessageRole.User,
+                    content: [{ callId: 'call-1', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+                }
+            ] as never,
+            deepSeekConfig as never,
+            { provider: 'deepseek', modelId: 'deepseek-flash' },
+            { injectReasoningPlaceholder: true }
+        );
+
+        assert.deepEqual(result.messages, [
+            { type: 'reasoning', summary: [], content: [{ type: 'reasoning_text', text: completeThinking ?? ' ' }] },
+            { type: 'function_call', call_id: 'call-1', name: 'probe', arguments: '{}', status: 'completed' },
+            { type: 'function_call_output', call_id: 'call-1', output: 'ok', status: 'completed' }
+        ]);
+    });
+}
+
+test('Responses marker 工具调用不与完整回放的 function_call 重复', async () => {
+    const { OpenAIResponsesMessageConverter } = await getConverterModule();
+    const converter = new OpenAIResponsesMessageConverter(handlerStub, 'Test');
+    const toolCall = { callId: 'call_00_replay', name: 'powershell', input: { command: 'Get-Date' } };
+
+    const result = converter.convertMessagesToOpenAIResponses(
+        [
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.Assistant,
+                content: [
+                    toolCall,
+                    createMarkerPart({
+                        provider: 'deepseek',
+                        modelId: 'deepseek-flash',
+                        sdkMode: 'openai-responses',
+                        sessionId: 'session-1',
+                        responseId: 'response-1',
+                        toolCalls: [
+                            {
+                                id: 'call_00_replay',
+                                name: 'powershell',
+                                argumentsJson: '{"command":"Get-Date"}'
+                            }
+                        ]
+                    })
+                ]
+            },
+            {
+                role: vscodeMock.LanguageModelChatMessageRole.User,
+                content: [{ callId: 'call_00_replay', content: [new vscodeMock.LanguageModelTextPart('ok')] }]
+            }
+        ] as never,
+        { id: 'deepseek-flash', model: 'deepseek-flash', provider: 'deepseek' } as never,
+        { provider: 'deepseek', modelId: 'deepseek-flash' }
+    );
+
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call').map(item => item.call_id),
+        ['call_00_replay']
+    );
+    assert.deepEqual(
+        result.messages.filter(item => item.type === 'function_call_output').map(item => item.call_id),
+        ['call_00_replay']
+    );
 });

@@ -269,7 +269,10 @@ export class ConfigSetManagerPanel implements PanelContext {
 
     private async sendInit(): Promise<void> {
         const providers = this.stateHost.buildProviderOptions();
-        const states = await this.stateHost.buildStates();
+        let confirmActivation: (() => Promise<void>) | undefined;
+        const states = await this.stateHost.buildStates(check => {
+            confirmActivation = check;
+        });
         const cliProviders = buildCliProviderPlaceholders();
         const syncState = await this.syncHost.buildSyncState();
         this.post({
@@ -281,6 +284,7 @@ export class ConfigSetManagerPanel implements PanelContext {
             syncState,
             initialProvider: this.initialProvider
         });
+        void confirmActivation?.();
         void this.refreshCliProviders();
     }
 }

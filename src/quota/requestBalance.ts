@@ -162,7 +162,8 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                         }
                         return {
                             limitType: limit.limitType,
-                            remaining: finiteAmount(limit.remaining),
+                            ...(limit.modelName !== undefined ? { modelName: statusText(limit.modelName) } : {}),
+                            ...(limit.remaining !== undefined ? { remaining: finiteAmount(limit.remaining) } : {}),
                             resetTime: optionalAmount(limit.resetTime)
                         };
                     })
@@ -282,7 +283,11 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                 provider: status.provider,
                 data: {
                     limits: status.data.limits.map(limit => {
-                        if (limit.type !== 'TIME_LIMIT' && limit.type !== 'TOKENS_LIMIT') {
+                        if (
+                            limit.type !== 'TIME_LIMIT' &&
+                            limit.type !== 'TOKENS_LIMIT' &&
+                            limit.type !== 'CREDIT_LIMIT'
+                        ) {
                             throw new Error('Invalid quota type');
                         }
                         return {
@@ -294,6 +299,28 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                             nextResetTime: optionalAmount(limit.nextResetTime)
                         };
                     }),
+                    ...(status.data.boosterRemainingQuota !== undefined ?
+                        { boosterRemainingQuota: finiteAmount(status.data.boosterRemainingQuota) }
+                    :   {}),
+                    ...(status.data.boosterOrders ?
+                        {
+                            boosterOrders: status.data.boosterOrders.map(order => ({
+                                ...(order.productName !== undefined ?
+                                    { productName: statusText(order.productName) }
+                                :   {}),
+                                ...(order.totalQuota !== undefined ?
+                                    { totalQuota: finiteAmount(order.totalQuota) }
+                                :   {}),
+                                ...(order.remainingQuota !== undefined ?
+                                    { remainingQuota: finiteAmount(order.remainingQuota) }
+                                :   {}),
+                                ...(order.expiresAtMs !== undefined ?
+                                    { expiresAtMs: finiteAmount(order.expiresAtMs) }
+                                :   {}),
+                                ...(order.expireTime !== undefined ? { expireTime: statusText(order.expireTime) } : {})
+                            }))
+                        }
+                    :   {}),
                     ...(status.data.account ?
                         {
                             account: {
@@ -307,6 +334,58 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                     :   {})
                 }
             };
+        case 'stepfun': {
+            const { plan, account } = status.data;
+            return {
+                ...metadata,
+                provider: status.provider,
+                data: {
+                    ...(plan ?
+                        {
+                            plan: {
+                                ...(plan.planName !== undefined ? { planName: statusText(plan.planName) } : {}),
+                                ...(plan.planState !== undefined ? { planState: statusText(plan.planState) } : {}),
+                                ...(plan.planFamily !== undefined ? { planFamily: statusText(plan.planFamily) } : {}),
+                                allowed: plan.allowed === true,
+                                ...(plan.reason !== undefined ? { reason: statusText(plan.reason) } : {}),
+                                creditBuckets: plan.creditBuckets.map(bucket => ({
+                                    type: statusText(bucket.type),
+                                    total: finiteAmount(bucket.total),
+                                    remaining: finiteAmount(bucket.remaining),
+                                    usedPercent: finiteAmount(bucket.usedPercent),
+                                    ...(bucket.resetsAtMs !== undefined ?
+                                        { resetsAtMs: finiteAmount(bucket.resetsAtMs) }
+                                    :   {}),
+                                    ...(bucket.expiresAtMs !== undefined ?
+                                        { expiresAtMs: finiteAmount(bucket.expiresAtMs) }
+                                    :   {})
+                                })),
+                                ...(plan.expiresAtMs !== undefined ?
+                                    { expiresAtMs: finiteAmount(plan.expiresAtMs) }
+                                :   {}),
+                                ...(plan.observedAtMs !== undefined ?
+                                    { observedAtMs: finiteAmount(plan.observedAtMs) }
+                                :   {})
+                            }
+                        }
+                    :   {}),
+                    ...(account ?
+                        {
+                            account: {
+                                ...(account.type !== undefined ? { type: statusText(account.type) } : {}),
+                                balance: finiteAmount(account.balance),
+                                ...(account.totalCashBalance !== undefined ?
+                                    { totalCashBalance: finiteAmount(account.totalCashBalance) }
+                                :   {}),
+                                ...(account.totalVoucherBalance !== undefined ?
+                                    { totalVoucherBalance: finiteAmount(account.totalVoucherBalance) }
+                                :   {})
+                            }
+                        }
+                    :   {})
+                }
+            };
+        }
         case 'compatible':
             if (status.data.queryScope !== undefined && status.data.queryScope !== 'provider') {
                 throw new Error('Invalid query scope');

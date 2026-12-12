@@ -4,6 +4,19 @@
     "apiKeyTemplate": "user_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
     "models": [
         {
+            "id": "deepseek-v4.1-flash-ultrafast",
+            "name": "DeepSeek-V4.1-Flash-Ultrafast (CmdC)",
+            "model": "deepseek/deepseek-v4.1-flash-ultrafast",
+            "tooltip": "CommandCode GOAT Plan — DeepSeek-V4.1-Flash-Ultrafast。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "low"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [2.4, 9.6, 0.048]
+        },
+        {
             "id": "deepseek-v4.1-flash-fast",
             "name": "DeepSeek-V4.1-Flash-Fast (CmdC)",
             "model": "deepseek/deepseek-v4.1-flash-fast",
@@ -121,6 +134,20 @@
             "reasoningEffort": ["low", "medium", "high"],
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [1.5, 7.5, 0.15]
+        },
+        {
+            "id": "glm-5.4",
+            "name": "GLM-5.4 (CmdC)",
+            "model": "zai-org/GLM-5.4",
+            "tooltip": "CommandCode GOAT Plan — GLM-5.4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [1.4, 4.4, 0.26]
         },
         {
             "id": "glm-5",
@@ -690,17 +717,17 @@
             "tokenPricing": [0.3, 1.2, 0.006]
         },
         {
-            "id": "step-5-preview",
-            "name": "Step-5-Preview (CmdC)",
-            "model": "stepfun/Step-5-Preview",
-            "tooltip": "CommandCode GOAT Plan — Step-5-Preview。",
+            "id": "step-5",
+            "name": "Step-5 (CmdC)",
+            "model": "stepfun/Step-5",
+            "tooltip": "CommandCode GOAT Plan — Step-5。",
             "sdkMode": "openai-sse",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["low", "medium", "high"],
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [1, 2.7, 0.05]
+            "tokenPricing": [1, 2.7, 0.1]
         },
         {
             "id": "mistral-large-4",
@@ -725,6 +752,103 @@
             "maxOutputTokens": 32000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [0.16, 0.64, 0.02]
+        },
+        {
+            "id": "tencent/hy4-flash",
+            "name": "Hy4-Flash (CmdC)",
+            "tooltip": "CommandCode GOAT Plan — Hy4-Flash。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "thinking": ["enabled", "disabled"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.07, 0.281, 0.003]
+        },
+        {
+            "id": "tencent/hy4",
+            "name": "Hy4 (CmdC)",
+            "tooltip": "CommandCode GOAT Plan — Hy4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "thinking": ["enabled", "disabled"],
+            "capabilities": { "toolCalling": true, "imageInput": true }
+        },
+        {
+            "id": "muse-ember",
+            "name": "Muse-Ember (CmdC)",
+            "model": "meta/muse-ember",
+            "tooltip": "CommandCode GOAT Plan — Muse-Ember。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.1, 0.5, 0.004]
+        },
+        {
+            "id": "qwen-4-max",
+            "name": "Qwen4-Max (CmdC)",
+            "model": "Qwen/Qwen4-Max",
+            "tooltip": "CommandCode GOAT Plan — Qwen4-Max。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "reasoningEffort": ["xhigh", "high", "low"],
+            "tokenPricing": [1.5, 4.5, 0.075, 1.875]
+        },
+        {
+            "id": "inkling-2-small",
+            "name": "Inkling-2-Small (CmdC)",
+            "model": "thinkingmachines/inkling-2-small",
+            "tooltip": "CommandCode GOAT Plan — Inkling-2-Small。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.3, 1, 0.03]
+        },
+        {
+            "id": "inkling-2-mini",
+            "name": "Inkling-2-Mini (CmdC)",
+            "model": "thinkingmachines/inkling-2-mini",
+            "tooltip": "CommandCode GOAT Plan — Inkling-2-Mini。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.07, 0.3, 0.01]
+        },
+        {
+            "id": "ergo-1.0",
+            "name": "Ergo-1.0 (CmdC)",
+            "model": "amazon/ergo-1.0",
+            "tooltip": "CommandCode GOAT Plan — Ergo-1.0。",
+            "sdkMode": "openai-sse",
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": false },
+            "tokenPricing": [1, 3, 0.03, 1.25]
+        },
+        {
+            "id": "minimax-m4",
+            "name": "MiniMax-M4 (CmdC)",
+            "model": "minimax/minimax-m4",
+            "tooltip": "CommandCode GOAT Plan — MiniMax-M4。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.8, 3.1, 0.05]
         }
     ]
 }
