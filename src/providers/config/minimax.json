@@ -41,25 +41,23 @@
             "tokenPricing": { "USD": [0.15, 0.6, 0.015], "RMB": [1, 4, 0.1] }
         },
         {
-            "id": "MiniMax-M3-Token-Plan",
-            "name": "MiniMax-M3 (TokenPlan)",
-            "model": "MiniMax-M3",
-            "sdkMode": "anthropic",
-            "baseUrl": "https://api.minimaxi.com/anthropic",
-            "tooltip": "MiniMax-M3 - 原生多模态、1M 上下文的 Frontier Coding 模型",
+            "id": "deepseek-flash-m-plan",
+            "name": "DeepSeek-V4.1-Flash (MPlan)",
+            "model": "deepSeek-flash",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://api.minimaxi.com/v1",
+            "tooltip": "DeepSeek-V4.1-Flash - M Plan 新增的自部署 DeepSeek Flash 模型，全档位开放。原生多模态、1M 上下文，API 价格与 DeepSeek 官方刊例价完全一致（峰谷分时计价），M Plan 额外提供数倍用量倍率。适合高频检索、编码与测试执行，可与 M4 组成 Coordinator + Worker 搭配。",
             "provider": "minimax-token",
+            "thinkingFormat": "effort-only",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "reasoningDefault": "high",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": {
-                "pricing": { "USD": [0.3, 1.2, 0.06], "RMB": [2.1, 8.4, 0.42] },
-                "tiers": [
-                    {
-                        "contextSizeMin": 512001,
-                        "pricing": { "USD": [0.6, 2.4, 0.12], "RMB": [4.2, 16.8, 0.84] }
-                    }
-                ]
+                "pricing": { "USD": [0.15, 0.6, 0.003], "RMB": [1, 4, 0.02] },
+                "tiers": [{ "cron": "* 9-11,14-17 * * 1-5", "pricing": 2 }]
             }
         },
         {
@@ -93,37 +91,6 @@
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": { "USD": [0.15, 0.6, 0.015], "RMB": [1, 4, 0.1] }
-        },
-        {
-            "id": "MiniMax-M3",
-            "name": "MiniMax-M3 (PayGo)",
-            "sdkMode": "anthropic",
-            "baseUrl": "https://api.minimaxi.com/anthropic",
-            "tooltip": "原生多模态、1M 上下文的 Frontier Coding 模型",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "serviceTier": ["default", "priority"],
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": {
-                "pricing": { "USD": [0.3, 1.2, 0.06], "RMB": [2.1, 8.4, 0.42] },
-                "tiers": [
-                    {
-                        "serviceTier": "priority",
-                        "contextSizeMin": 512001,
-                        "pricing": { "USD": [0.9, 3.6, 0.18], "RMB": [6.3, 25.2, 1.26] }
-                    },
-                    {
-                        "serviceTier": "priority",
-                        "pricing": { "USD": [0.45, 1.8, 0.09], "RMB": [3.15, 12.6, 0.63] }
-                    },
-                    {
-                        "serviceTier": "default",
-                        "contextSizeMin": 512001,
-                        "pricing": { "USD": [0.6, 2.4, 0.12], "RMB": [4.2, 16.8, 0.84] }
-                    }
-                ]
-            }
         }
     ]
 }

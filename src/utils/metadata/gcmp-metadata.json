@@ -1,8 +1,8 @@
 {
     "schemaVersion": 1,
-    "contentHash": "cf72b3af9b20",
+    "contentHash": "7d23692cebf5",
     "cli": {
-        "claudeCode": { "version": "2.1.327" },
-        "codexTui": { "version": "0.170.0", "originator": "codex-tui" }
+        "claudeCode": { "version": "2.1.346" },
+        "codexTui": { "version": "0.177.4", "originator": "codex-tui" }
     }
 }

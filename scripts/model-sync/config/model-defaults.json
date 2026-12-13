@@ -295,6 +295,10 @@
         "muse-ember": {
             "name": "Muse-Ember",
             "template": ["1m", "vision"]
+        },
+        "muse-ember-1.1": {
+            "variantOf": "muse-ember",
+            "name": "Muse-Ember-1.1"
         }
     },
     "minimax": {

@@ -64,6 +64,19 @@
             "tokenPricing": [1.7, 5, 0.16]
         },
         {
+            "id": "glm-5.3-flash-economy",
+            "name": "GLM-5.3-Flash-Economy (Hyper)",
+            "tooltip": "Charm Hyper — GLM-5.3-Flash-Economy。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.065, 0.21, 0.0125]
+        },
+        {
             "id": "glm-5.3",
             "name": "GLM-5.3 (Hyper)",
             "tooltip": "Charm Hyper — GLM-5.3。",
@@ -98,6 +111,19 @@
             "thinkingFormat": "effort-none",
             "capabilities": { "toolCalling": true, "imageInput": false },
             "tokenPricing": [0.178, 0.68, 0.089]
+        },
+        {
+            "id": "kimi-k3.1-pro-economy",
+            "name": "Kimi-K3.1-Pro-Economy (Hyper)",
+            "tooltip": "Charm Hyper — Kimi-K3.1-Pro-Economy。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "high",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [1.5, 7.5, 0.15]
         },
         {
             "id": "kimi-k3.1-pro",
@@ -232,6 +258,18 @@
                 "include": ["reasoning.encrypted_content"],
                 "reasoning": { "effort": "xhigh", "summary": "auto" }
             }
+        },
+        {
+            "id": "ergo-1.0",
+            "name": "Ergo-1.0 (Hyper)",
+            "tooltip": "Charm Hyper — Ergo-1.0。",
+            "sdkMode": "openai-sse",
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
+            "reasoningDefault": "medium",
+            "capabilities": { "toolCalling": true, "imageInput": false },
+            "tokenPricing": [1.1, 3.25, 0.035]
         }
     ]
 }

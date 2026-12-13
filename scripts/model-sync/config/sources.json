@@ -18,6 +18,7 @@
                     "capabilities": { "toolCalling": true, "imageInput": false }
                 }
             },
+            "glm-5.3-flash-economy": { "ref": "zhipu/glm-5.3-flash" },
             "glm-5.4": { "ref": "zhipu/glm-5.4" },
             "qwen4-35b-a3b": {
                 "ref": "qwen/qwen4-35b-a3b",
@@ -25,6 +26,8 @@
             },
             "inkling": { "ref": "thinkingmachines/inkling" },
             "kimi-k3.1-pro": { "ref": "moonshotai/kimi-k3.1-pro" },
+            "kimi-k3.1-pro-economy": { "ref": "moonshotai/kimi-k3.1-pro" },
+            "ergo-1.0": { "ref": "amazon/ergo-1.0" },
             "muse-spark-open": { "ref": "meta/muse-spark-open" }
         },
         "sunsetVendor": "Hyper"
@@ -198,7 +201,8 @@
                 "localId": "deepseek-v4.1-flash-ultrafast"
             },
             "Qwen/Qwen4-Max": { "ref": "qwen/qwen4-max", "localId": "qwen-4-max" },
-            "meta/muse-ember": { "localId": "muse-ember" }
+            "meta/muse-ember": { "localId": "muse-ember" },
+            "meta/muse-ember-1.1": { "localId": "muse-ember-1.1" }
         }
     },
     // ClinePass：成员与规格均取自 models.dev 的 cline-pass 目录（端点与 provider baseUrl 不同源，用 localBaseUrl 归属）；
