@@ -2,6 +2,18 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.13] - 2026-12-15
+
+### 修复
+
+- **Compatible 原生工具数组校验与透传**：模型编辑器的 `nativeTools` 字段此前按 JSON 对象校验和格式化，合法的工具数组会被判为无效，提供商特有的工具参数（如 `x_search` 的 `allowed_x_handles`）也会被字段白名单拒绝。现在 `nativeTools` 的实时校验与格式化复用保存时的数组校验并保留这些参数；Compatible 通道同时把 `nativeTools` 与 `webSearchTool` 一并传给请求处理器。 [#470](https://github.com/VicBilibily/GCMP/issues/470)
+
+---
+
+### Fixed
+
+- **Compatible native tool array validation and pass-through**: The model editor's `nativeTools` field was previously validated and formatted as a JSON object, so valid tool arrays were rejected and provider-specific tool options (such as `x_search`'s `allowed_x_handles`) were blocked by the field whitelist. `nativeTools` live validation and formatting now reuse the save-time array validation and preserve those options; the Compatible channel also passes `nativeTools` together with `webSearchTool` to the request handlers. [#470](https://github.com/VicBilibily/GCMP/issues/470)
+
 ## [0.29.12] - 2026-12-10
 
 ### 修复
