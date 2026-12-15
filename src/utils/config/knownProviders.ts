@@ -1,5 +1,4 @@
-﻿import orcarouter from '../../providers/config/orcarouter.json';
-import type { ModelOverride, ProviderConfig, ProviderOverride } from '../../types/sharedTypes';
+﻿import { ModelOverride, ProviderConfig, ProviderOverride } from '../../types/sharedTypes';
 
 /**
  * 已知提供商配置
@@ -35,9 +34,9 @@ export function resolveBuiltinProviderConfig(providerId: string): KnownProviderC
  */
 export const InnerProviders: Record<string, Pick<KnownProviderConfig, 'displayName' | 'usage'>> = {
     orcarouter: {
-        displayName: orcarouter.displayName,
+        displayName: 'OrcaRouter',
         usage: {
-            url: `${orcarouter.baseUrl}/tools/balance`,
+            url: 'https://api.orcarouter.ai/v1/tools/balance',
             successConditions: [{ path: 'success', equals: true }],
             errorMessagePath: 'error.message',
             unit: 'USD',
@@ -125,8 +124,10 @@ export const KnownProviders: Record<string, KnownProviderConfig> = {
         }
     },
     orcarouter: {
-        displayName: orcarouter.displayName,
-        openai: { sdkMode: 'openai-responses', baseUrl: orcarouter.baseUrl }
+        displayName: 'OrcaRouter',
+        openai: {
+            baseUrl: 'https://api.orcarouter.ai/v1'
+        }
     },
     openrouter: {
         displayName: 'OpenRouter',
