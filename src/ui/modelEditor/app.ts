@@ -20,8 +20,8 @@ import {
     addSimpleValidation,
     autoResizeAllTextareas,
     autoResizeTextarea,
-    isValidJSONObject,
     normalizeProxyInput,
+    parseEditorJSON,
     parseJSON,
     postToVSCode,
     validateJSON
@@ -446,33 +446,15 @@ export function validateJSON_UI(fieldId: string): boolean {
     }
 
     try {
-        const parsed = JSON.parse(content);
-        if (isValidJSONObject(parsed)) {
-            const indicator = statusDiv?.querySelector('.json-status-indicator');
-            if (indicator) {
-                indicator.className = 'json-status-indicator';
-            }
-            if (statusText) {
-                statusText.textContent = t('Valid ✓', '有效 ✓');
-            }
-            return true;
-        }
-        textarea?.classList.add('json-invalid');
+        parseEditorJSON(fieldId, content);
         const indicator = statusDiv?.querySelector('.json-status-indicator');
         if (indicator) {
-            indicator.className = 'json-status-indicator invalid';
+            indicator.className = 'json-status-indicator';
         }
         if (statusText) {
-            statusText.textContent = t('Invalid ✗', '无效 ✗');
+            statusText.textContent = t('Valid ✓', '有效 ✓');
         }
-        if (errorDiv) {
-            errorDiv.textContent = t(
-                'Must be an object (for example {"key": "value"}), not an array, number, or string.',
-                '必须是对象类型（如 {"key": "value"}），不能是数组、数字或字符串'
-            );
-            errorDiv.classList.add('show');
-        }
-        return false;
+        return true;
     } catch (e) {
         textarea?.classList.add('json-invalid');
         const indicator = statusDiv?.querySelector('.json-status-indicator');
@@ -502,16 +484,7 @@ export function formatJSON(fieldId: string): void {
         return;
     }
     try {
-        const parsed = JSON.parse(content);
-        if (!isValidJSONObject(parsed)) {
-            showGlobalError(
-                t(
-                    'Invalid JSON: it must be an object (for example {"key": "value"}), not an array, number, or string.',
-                    'JSON格式错误：必须是对象类型（如 {"key": "value"}），不能是数组、数字或字符串'
-                )
-            );
-            return;
-        }
+        const parsed = parseEditorJSON(fieldId, content);
         textarea.value = JSON.stringify(parsed, null, 2);
         validateJSON_UI(fieldId);
         autoResizeTextarea(textarea);
