@@ -97,6 +97,22 @@ export function isValidJSONObject(parsed: unknown): boolean {
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
 }
 
+/** 实时校验和格式化共用同一套字段约束，只有 nativeTools 使用 JSON 数组。 */
+export function parseEditorJSON(fieldId: string, content: string): unknown {
+    const parsed: unknown = JSON.parse(content);
+    if (fieldId === 'nativeTools') {
+        const error = validateNativeToolItems(parsed);
+        if (error) {
+            throw new Error(error);
+        }
+    } else if (!isValidJSONObject(parsed)) {
+        throw new Error(
+            t('Enter a JSON object such as {"key": "value"}.', '请输入 JSON 对象，例如 {"key": "value"}。')
+        );
+    }
+    return parsed;
+}
+
 /**
  * 验证 JSON 字符串格式（空字符串视为有效）
  */
@@ -249,7 +265,7 @@ export function validateWebSearchToolConfig(jsonString: string): string | null {
  * 与 providerConfig.schema.json / jsonSchemaProvider.ts 中的 nativeToolConfig schema 约束保持一致：
  * - 必须为数组
  * - 每个元素必须含 type 字段（非空字符串，如 web_search / web_extractor）
- * - 仅 web_search 支持额外字段（maxUses/allowedDomains/blockedDomains/userLocation）
+ * - 允许提供商特有的选项，另行校验 web_search 的已知字段
  * 返回 null 表示通过，否则返回错误消息字符串
  */
 export function validateNativeTools(jsonString: string): string | null {
@@ -262,11 +278,14 @@ export function validateNativeTools(jsonString: string): string | null {
     } catch {
         return t('Native Tools JSON must be a valid array.', '原生工具箱配置的JSON格式不正确，必须是数组类型');
     }
+    return validateNativeToolItems(parsed);
+}
+
+function validateNativeToolItems(parsed: unknown): string | null {
     if (!Array.isArray(parsed)) {
         return t('Native Tools JSON must be a valid array.', '原生工具箱配置的JSON格式不正确，必须是数组类型');
     }
 
-    const ALLOWED_TOP_KEYS = ['type', 'maxUses', 'allowedDomains', 'blockedDomains', 'userLocation'];
     const ALLOWED_LOCATION_KEYS = ['city', 'region', 'country', 'timezone'];
 
     for (let i = 0; i < parsed.length; i++) {
@@ -285,18 +304,6 @@ export function validateNativeTools(jsonString: string): string | null {
             );
         }
 
-        // 顶层字段白名单（schema 用 additionalProperties: false 约束）
-        const unknownKey = Object.keys(obj).find(k => !ALLOWED_TOP_KEYS.includes(k));
-        if (unknownKey) {
-            return t(
-                'Native Tools[{0}] contains unknown field "{1}". Allowed: type, maxUses, allowedDomains, blockedDomains, userLocation.',
-                '原生工具箱第 {0} 项包含未知字段 "{1}"。允许的字段: type, maxUses, allowedDomains, blockedDomains, userLocation',
-                String(i),
-                unknownKey
-            );
-        }
-
-        // 非 web_search 跳过额外字段校验：schema 与运行时均声明"其他工具忽略额外字段"
         if (obj.type !== 'web_search') {
             continue;
         }

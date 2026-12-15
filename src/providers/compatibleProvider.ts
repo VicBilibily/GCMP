@@ -139,6 +139,7 @@ export class CompatibleProvider extends GenericModelProvider {
                     ...(model.useWebSocket !== undefined && { useWebSocket: model.useWebSocket }),
                     ...(model.cacheTtl && { cacheTtl: model.cacheTtl }),
                     ...(model.webSearchTool !== undefined && { webSearchTool: model.webSearchTool }),
+                    ...(model.nativeTools && { nativeTools: model.nativeTools }),
                     ...(model.family && { family: model.family }),
                     ...(model.thinking && { thinking: model.thinking }),
                     ...(model.thinkingFormat && { thinkingFormat: model.thinkingFormat }),

@@ -321,6 +321,22 @@ const compatibleWizardModel = (id: string, name: string, maxInputTokens = 1000):
     capabilities: { toolCalling: true, imageInput: false }
 });
 
+test('compatible models preserve native tool options alongside web search', async () => {
+    const nativeTools = [{ type: 'x_search', allowed_x_handles: ['example'] }, { type: 'code_interpreter' }];
+    const f = compatibleWizardFixture([
+        { ...compatibleWizardModel('grok', 'Grok'), sdkMode: 'openai-responses', webSearchTool: true, nativeTools }
+    ]);
+    try {
+        const [model] = f.provider.providerConfig.models;
+        assert.deepEqual(model.nativeTools, nativeTools);
+        assert.equal(model.webSearchTool, true);
+    } finally {
+        f.provider.dispose();
+        f.manager.dispose();
+        await f.cache.clearAll();
+    }
+});
+
 const compatibleWizardScenarios: Array<{
     name: string;
     initial: CompatibleModelConfig[];

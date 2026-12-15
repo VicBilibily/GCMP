@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import type { EditorState } from '../app';
 import { collectFormData, validateForm } from './validation';
-import { validateCustomHeaders } from '../utils';
+import { parseEditorJSON, validateCustomHeaders, validateNativeTools } from '../utils';
 
 interface MockCheckbox {
     value: string;
@@ -25,6 +25,18 @@ interface MockDocument {
 }
 
 Reflect.set(globalThis, 'window', { __VS_CODE_LOCALE__: 'zh-cn' });
+
+test('native tool arrays validate and format without dropping provider options', () => {
+    const tools = [{ type: 'x_search', allowed_x_handles: ['example'] }, { type: 'code_interpreter' }];
+    const content = JSON.stringify(tools);
+    assert.deepEqual(parseEditorJSON('nativeTools', content), tools);
+    assert.equal(validateNativeTools(content), null);
+    assert.throws(() => parseEditorJSON('extraBody', content));
+    for (const invalid of ['{}', '[{}]', '[{"type":"web_search","maxUses":0}]']) {
+        assert.throws(() => parseEditorJSON('nativeTools', invalid));
+        assert.ok(validateNativeTools(invalid));
+    }
+});
 
 function createCheckbox(value: string, checked: boolean) {
     return { value, checked };
