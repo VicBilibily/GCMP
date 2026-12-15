@@ -323,6 +323,10 @@
             "template": ["1m", "vision"],
             "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
             "reasoningDefault": "max"
+        },
+        "minimax-m4-highspeed": {
+            "variantOf": "minimax-m4",
+            "name": "MiniMax-M4-Highspeed"
         }
     },
     "nvidia": {

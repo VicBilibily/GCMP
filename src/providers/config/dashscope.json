@@ -270,6 +270,25 @@
             }
         },
         {
+            "id": "deepseek-v4.1-flash-1214-token-plan",
+            "name": "DeepSeek-V4.1-Flash-1214 (TokenPlan)",
+            "tooltip": "Dashscope Token Plan 团队版专属接入点（OpenAI Responses API 兼容协议）。2026-12-14 快照版本，原生多模态视觉理解，支持忙时/闲时分时段计费。",
+            "provider": "dashscope-token",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            "model": "deepseek-v4.1-flash-1214",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "webSearchTool": true,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": {
+                "pricing": { "USD": [0.141, 0.565, 0.003], "RMB": [1, 4, 0.02] },
+                "tiers": [{ "cron": "* 8-21 * * *", "pricing": { "USD": [0.283, 1.131, 0.006], "RMB": [2, 8, 0.04] } }]
+            }
+        },
+        {
             "id": "deepseek-v4-flash-0731-token-plan",
             "name": "DeepSeek-V4-Flash-0731 (TokenPlan)",
             "tooltip": "Dashscope Token Plan 团队版专属接入点（Anthropic API 兼容协议）。2026-07-31 快照版本，暂不支持 Responses API，支持忙时/闲时分时段计费。",
@@ -619,6 +638,25 @@
             }
         },
         {
+            "id": "deepseek-v4.1-flash-1214-token-plan-personal",
+            "name": "DeepSeek-V4.1-Flash-1214 (TokenPlan)",
+            "tooltip": "Dashscope Token Plan 个人版专属接入点（OpenAI Responses API 兼容协议）。2026-12-14 快照版本，原生多模态视觉理解，支持忙时/闲时分时段计费。",
+            "provider": "dashscope-token-personal",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            "model": "deepseek-v4.1-flash-1214",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "webSearchTool": true,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": {
+                "pricing": { "USD": [0.141, 0.565, 0.003], "RMB": [1, 4, 0.02] },
+                "tiers": [{ "cron": "* 8-21 * * *", "pricing": { "USD": [0.283, 1.131, 0.006], "RMB": [2, 8, 0.04] } }]
+            }
+        },
+        {
             "id": "deepseek-v4-flash-0731-token-plan-personal",
             "name": "DeepSeek-V4-Flash-0731 (TokenPlan)",
             "tooltip": "Dashscope Token Plan 个人版专属接入点（Anthropic API 兼容协议）。2026-07-31 快照版本，暂不支持 Responses API，支持忙时/闲时分时段计费。",
@@ -898,6 +936,23 @@
             "tokenPricing": {
                 "pricing": { "USD": [0.141, 0.565, 0.014], "RMB": [1, 4, 0.1] },
                 "tiers": [{ "cron": "* 8-21 * * *", "pricing": { "USD": [0.283, 1.131, 0.028], "RMB": [2, 8, 0.2] } }]
+            }
+        },
+        {
+            "id": "deepseek-v4.1-flash-1214",
+            "name": "DeepSeek-V4.1-Flash-1214",
+            "tooltip": "DeepSeek-V4.1-Flash 2026-12-14 快照版本。V4.1-Flash 系列的最新迭代版本，重点增强智能体执行长程复杂任务的能力，支持原生多模态视觉理解、1M 上下文与 384K 最大输出。支持忙时/闲时分时段计费。",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "webSearchTool": true,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": {
+                "pricing": { "USD": [0.141, 0.565, 0.003], "RMB": [1, 4, 0.02] },
+                "tiers": [{ "cron": "* 8-21 * * *", "pricing": { "USD": [0.283, 1.131, 0.006], "RMB": [2, 8, 0.04] } }]
             }
         },
         {

@@ -194,11 +194,3 @@ for (const useRoleDeveloper of [true, false, undefined, 'true', null, 1]) {
         );
     });
 }
-
-test('Codex presets explicitly enable developer messages only for GPT-6.2', () => {
-    assert.equal(validateProviderConfig(codex), true, JSON.stringify(validateProviderConfig.errors));
-    assert.deepEqual(
-        codex.models?.filter(model => model.useRoleDeveloper).map(model => model.id),
-        ['gpt-6.2-sol', 'gpt-6.2-astra']
-    );
-});

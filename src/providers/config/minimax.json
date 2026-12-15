@@ -43,10 +43,10 @@
         {
             "id": "deepseek-flash-m-plan",
             "name": "DeepSeek-V4.1-Flash (MPlan)",
-            "model": "deepSeek-flash",
+            "model": "deepseek-flash",
             "sdkMode": "openai-responses",
             "baseUrl": "https://api.minimaxi.com/v1",
-            "tooltip": "DeepSeek-V4.1-Flash - M Plan 新增的自部署 DeepSeek Flash 模型，全档位开放。原生多模态、1M 上下文，API 价格与 DeepSeek 官方刊例价完全一致（峰谷分时计价），M Plan 额外提供数倍用量倍率。适合高频检索、编码与测试执行，可与 M4 组成 Coordinator + Worker 搭配。",
+            "tooltip": "DeepSeek-V4.1-Flash - M Plan 新增的自部署 DeepSeek Flash 模型（当前版本 1214），全档位开放。原生多模态、1M 上下文，API 价格与 DeepSeek 官方刊例价完全一致（峰谷分时计价），M Plan 额外提供数倍用量倍率。适合高频检索、编码与测试执行，可与 M4 组成 Coordinator + Worker 搭配。",
             "provider": "minimax-token",
             "thinkingFormat": "effort-only",
             "reasoningEffort": ["high", "max", "low", "none"],
@@ -91,6 +91,42 @@
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": { "USD": [0.15, 0.6, 0.015], "RMB": [1, 4, 0.1] }
+        },
+        {
+            "id": "MiniMax-M4-Highspeed",
+            "name": "MiniMax-M4-Highspeed (PayGo)",
+            "model": "MiniMax-M4-Highspeed",
+            "sdkMode": "anthropic",
+            "baseUrl": "https://api.minimaxi.com/anthropic",
+            "tooltip": "MiniMax-M4-Highspeed - 与 MiniMax-M4 同等能力、输出速度约 2~3 倍的高速版，1M 上下文，思考深度可调、思考模式不支持关闭。仅按量计费，不含在 M Plan 订阅内。",
+            "thinkingFormat": "effort-only",
+            "extraBody": { "thinking": null },
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
+            "reasoningDefault": "max",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [1.6, 6.2, 0.1], "RMB": [10, 40, 0.6] }
+        },
+        {
+            "id": "deepseek-flash",
+            "name": "DeepSeek-V4.1-Flash (PayGo)",
+            "model": "deepseek-flash",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://api.minimaxi.com/v1",
+            "tooltip": "DeepSeek-V4.1-Flash - MiniMax 自部署的 DeepSeek Flash 模型（当前版本 1214），原生多模态、1M 上下文，思考默认开启且可关闭、思考深度可调。API 价格与 DeepSeek 官方刊例价完全一致（峰谷分时计价）。",
+            "thinkingFormat": "effort-only",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "reasoningDefault": "high",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": {
+                "pricing": { "USD": [0.15, 0.6, 0.003], "RMB": [1, 4, 0.02] },
+                "tiers": [{ "cron": "* 9-11,14-17 * * 1-5", "pricing": 2 }]
+            }
         }
     ]
 }
