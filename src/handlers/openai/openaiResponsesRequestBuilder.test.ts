@@ -96,7 +96,7 @@ test('OrcaRouter Grok presets keep Copilot functions and opt into server tools s
 
         assert.equal(requestBody.model, 'grok/grok-4.7');
         assert.equal(requestBody.stream, true);
-        assert.equal(requestBody.store, false);
+        assert.equal('store' in requestBody, false);
         assert.equal(requestBody.instructions, 'rules');
         assert.deepEqual(requestBody.reasoning, { effort: 'high' });
         assert.equal(requestBody.thinking, undefined);
