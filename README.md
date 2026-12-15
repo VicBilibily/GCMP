@@ -93,7 +93,7 @@ GCMP 正在进行 Copilot Harness 模式兼容实现；兼容完成前，如需�
 
 ## 🤖 内置的AI大模型提供商
 
-> 本扩展仅预置存在自有模型的一线大模型提供商（如具备模型自研能力的主流云厂商），第三方模型接入请使用 Compatible Provider，并选择对应的接口协议。
+> 本扩展主要预置存在自有模型的一线大模型提供商（如具备模型自研能力的主流云厂商），第三方模型接入请使用 Compatible Provider，并选择对应的接口协议。
 
 ### [**智谱AI**](https://bigmodel.cn/) - ZhipuAI
 
@@ -495,7 +495,7 @@ GCMP 提供 **Compatible Provider**，支持 OpenAI Chat Completions / Responses
 
 ### 自定义模型内置已知提供商ID及显示名称列表
 
-> 聚合转发类型的提供商可提供内置特殊适配，不作为单一提供商提供。<br/>
+> 聚合转发类型的提供商可提供内置特殊适配，通常不作为单一提供商提供。<br/>
 > 若需要内置或特殊适配的请通过 Issue 提供相关信息。<br/>
 > 已知提供商支持通过 `gcmp.providerOverrides.{providerId}` 覆盖同步的 `proxy`、`customHeader`、`retry`；仅当前机器使用的代理请配置 `gcmp.machineOverrides.{providerId}`。
 
@@ -503,6 +503,7 @@ GCMP 提供 **Compatible Provider**，支持 OpenAI Chat Completions / Responses
 | --------------- | ------------------------------------------------------------- | --------------- | ------------ |
 | **aiping**      | [**AI Ping**](https://aiping.cn/#?invitation_code=UV5BVMCVJF) |                 | 用户账户余额 |
 | **aihubmix**    | [**AIHubMix**](https://aihubmix.com/?aff=xb8N)                | 可立享 10% 优惠 | ApiKey余额   |
+| **orcarouter**  | [**OrcaRouter**](https://www.orcarouter.ai/console)           | [预设模型](src/providers/config/orcarouter.json) | 可用额度 / 钱包余额 |
 | **openrouter**  | [**OpenRouter**](https://openrouter.ai/)                      |                 | 用户账户余额 |
 | **siliconflow** | [**硅基流动**](https://cloud.siliconflow.cn/i/tQkcsZbJ)       |                 | 用户账户余额 |
 

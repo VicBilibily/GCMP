@@ -457,9 +457,7 @@ export class ModelEditor {
         const baseUrls: NonNullable<ProviderOption['baseUrls']> = {};
 
         if (config.openai?.baseUrl) {
-            baseUrls.openai = config.openai.baseUrl;
-            baseUrls['openai-sse'] = config.openai.baseUrl;
-            baseUrls['openai-responses'] = config.openai.baseUrl;
+            baseUrls[config.openai.sdkMode ?? 'openai'] = config.openai.baseUrl;
         }
         if (config.anthropic?.baseUrl) {
             baseUrls.anthropic = config.anthropic.baseUrl;

@@ -13,6 +13,7 @@ import stepfun from './stepfun.json';
 import antling from './antling.json';
 import xfyun from './xfyun.json';
 import longcat from './longcat.json';
+import orcarouter from './orcarouter.json';
 import codex from './codex.json';
 import grok from './grok.json';
 import opencode from './opencode.json';
@@ -34,6 +35,7 @@ const providers = {
     antling,
     xfyun,
     longcat,
+    orcarouter,
     codex,
     grok,
     opencode,
