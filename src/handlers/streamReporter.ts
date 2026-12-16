@@ -558,10 +558,7 @@ export class StreamReporter {
      * 详见 statefulMarkerCodec.ts 的 JSON_PAYLOAD_PREFIX 说明。
      */
     private reportStatefulMarker(statefulMarkerData?: StatefulMarkerPartial, finalUsage?: unknown): void {
-        const completeThinking =
-            statefulMarkerData?.devin?.thinkingRedacted ?
-                undefined
-            :   toOptionalStatefulMarkerField(this.thinkingBuffer.completeContent);
+        const completeThinking = toOptionalStatefulMarkerField(this.thinkingBuffer.completeContent);
         const completeSignature = toOptionalStatefulMarkerField(this.signatureBuffer.completeContent);
 
         // 从 finalUsage 构建 usage：归一化后的 prompt_tokens / completion_tokens / total_tokens

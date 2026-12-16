@@ -7,7 +7,6 @@ import * as vscode from 'vscode';
 import { StatusLogger } from '../utils/runtime/statusLogger';
 import { setRequestCompletionHandler } from './requestCompletion';
 import { ChatGPTStatusBar } from './chatgptStatusBar';
-import { DevinStatusBar } from './devinStatusBar';
 import { GrokStatusBar } from './grokStatusBar';
 import { CompatibleStatusBar } from './compatibleStatusBar';
 import { TokenUsageStatusBar } from './tokenUsageStatusBar';
@@ -60,8 +59,6 @@ export class StatusBarManager {
     static codex: IStatusBar | undefined;
     /** Grok 用量查询状态栏 */
     static grok: IStatusBar | undefined;
-    /** Devin 用量查询状态栏 */
-    static devin: IStatusBar | undefined;
     /** OpenCode 用量查询状态栏 */
     static opencode: IStatusBar | undefined;
     /** ClinePass 用量查询状态栏 */
@@ -125,10 +122,6 @@ export class StatusBarManager {
         const grokStatusBar = new GrokStatusBar();
         this.registerStatusBar('grok', grokStatusBar);
 
-        // 创建并注册 Devin 状态栏
-        const devinStatusBar = new DevinStatusBar();
-        this.registerStatusBar('devin', devinStatusBar);
-
         // 创建并注册 OpenCode 状态栏
         const opencodeStatusBar = createOpenCodeStatusBar();
         this.registerStatusBar('opencode', opencodeStatusBar);
@@ -188,9 +181,6 @@ export class StatusBarManager {
                 break;
             case 'grok':
                 this.grok = statusBar;
-                break;
-            case 'devin':
-                this.devin = statusBar;
                 break;
             case 'opencode':
                 this.opencode = statusBar;
@@ -356,7 +346,6 @@ export class StatusBarManager {
         this.moonshot = undefined;
         this.codex = undefined;
         this.grok = undefined;
-        this.devin = undefined;
         this.opencode = undefined;
         this.clinepass = undefined;
         this.commandcode = undefined;

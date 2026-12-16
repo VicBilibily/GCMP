@@ -30,6 +30,12 @@ export async function activateProviders(context: vscode.ExtensionContext): Promi
     }
 
     TokenCounter.setExtensionPath(context.extensionPath);
+    try {
+        registerProvider('devin', DevinProvider.createAndActivate(context).provider);
+    } catch (error) {
+        Logger.error('Failed to register Devin provider:', error);
+    }
+
     Logger.debug(`Starting parallel registration for ${Object.keys(configProvider).length} providers...`);
 
     const cliAuthProviders = CliAuthFactory.getSupportedCliTypes().map(cli => cli.id);
@@ -95,10 +101,6 @@ export async function activateProviders(context: vscode.ExtensionContext): Promi
                 disposables = result.disposables;
             } else if (providerKey === 'codex') {
                 const result = CodexProvider.createAndActivate(context, providerKey, providerConfig);
-                provider = result.provider;
-                disposables = result.disposables;
-            } else if (providerKey === 'devin') {
-                const result = DevinProvider.createAndActivate(context, providerKey, providerConfig);
                 provider = result.provider;
                 disposables = result.disposables;
             } else if (cliAuthProviders.includes(providerKey)) {

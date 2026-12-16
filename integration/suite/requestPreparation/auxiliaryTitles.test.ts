@@ -672,11 +672,9 @@ suite('auxiliary request title preparation', () => {
             'moonshot',
             'codex',
             'grok',
-            'devin',
             'opencode',
             'clinepass',
             'commandcode',
-            'stepfun',
             'compatible',
             'tokenUsage'
         ];

@@ -15,7 +15,6 @@ import xfyun from './xfyun.json';
 import longcat from './longcat.json';
 import codex from './codex.json';
 import grok from './grok.json';
-import devin from './devin.json';
 import opencode from './opencode.json';
 import hyper from './hyper.json';
 import clinepass from './clinepass.json';
@@ -37,7 +36,6 @@ const providers = {
     longcat,
     codex,
     grok,
-    devin,
     opencode,
     hyper,
     clinepass,

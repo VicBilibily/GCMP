@@ -152,8 +152,7 @@ function isStatefulMarkerContainer(value: unknown): value is StatefulMarkerConta
         (value.sdkMode !== 'openai' &&
             value.sdkMode !== 'openai-responses' &&
             value.sdkMode !== 'anthropic' &&
-            value.sdkMode !== 'gemini' &&
-            value.sdkMode !== 'devin') ||
+            value.sdkMode !== 'gemini') ||
         (value.subSessionId !== undefined && typeof value.subSessionId !== 'string')
     ) {
         return false;

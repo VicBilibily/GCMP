@@ -246,8 +246,7 @@ irm https://x.ai/cli/install.ps1 | iex
 
 ### [**Devin**](https://devin.ai)
 
-- **登录**：运行 `GCMP: 管理 Devin 登录和模型`，通过浏览器授权后粘贴授权码，也可导入 Devin CLI 的 `credentials.toml` 或输入会话令牌。
-- **模型与用量**：按账号加载可用模型和推理档位。状态栏显示每日、每周剩余额度及重置时间。
+运行 `GCMP: 管理 Devin 登录和模型`，粘贴浏览器授权后显示的授权码，或导入 Devin CLI 的 `credentials.toml`。
 
 ## ⚙️ 高级配置
 

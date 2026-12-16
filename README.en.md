@@ -246,8 +246,7 @@ irm https://x.ai/cli/install.ps1 | iex
 
 ### [**Devin**](https://devin.ai)
 
-- Run `GCMP: Manage Devin Sign-in and Models` and paste the authorization code from your browser. You can also import Devin CLI's `credentials.toml` or enter a session token.
-- Available models and reasoning levels depend on your account. The status bar shows remaining daily and weekly quotas and reset times.
+Run `GCMP: Manage Devin Sign-in and Models` and paste the code shown in your browser, or import the Devin CLI `credentials.toml` file.
 
 ## ⚙️ Advanced Configuration
 

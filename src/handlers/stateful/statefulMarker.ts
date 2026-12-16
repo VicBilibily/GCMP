@@ -56,7 +56,7 @@ export interface StatefulMarkerContainer {
     extension: StatefulMarkerExtension;
     provider: string;
     modelId: string;
-    sdkMode: 'openai' | 'openai-responses' | 'anthropic' | 'gemini' | 'devin';
+    sdkMode: 'openai' | 'openai-responses' | 'anthropic' | 'gemini';
     statefulCredentialId?: string;
     /** 会话ID，标识会话上下文 */
     sessionId: string;
@@ -78,14 +78,6 @@ export interface StatefulMarkerContainer {
     completeThinking?: string;
     /** 需要跨轮次稳定回传的完整签名内容（signature_delta 累积） */
     completeSignature?: string;
-    /** Devin 的二进制签名需与签名类型、实际模型 UID 一起回放。 */
-    devin?: {
-        uid: string;
-        signature?: string;
-        signatureType?: string;
-        geminiSignature?: string;
-        thinkingRedacted?: boolean;
-    };
     /**
      * 当前 assistant 轮次的加密推理内容（按模型格式原样持久化，供历史 ThinkingPart 被剥离时恢复）
      * - openai-responses：encryptedReasoning[].encryptedContent + 原始 reasoningId
