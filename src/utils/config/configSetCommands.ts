@@ -185,11 +185,11 @@ export function readCurrentSite(provider: string): string | undefined {
     return vscode.workspace.getConfiguration(`gcmp.${provider}`).get<string>('endpoint') ?? options[0]?.value;
 }
 
-/** 可参与配置集的提供商：全部预置提供商，排除 CLI 认证（codex/grok） */
+/** 可参与配置集的提供商：全部预置提供商，排除 CLI 认证和独立的 Devin 会话 */
 export function listEligibleProviders(): ProviderPick[] {
     const cliIds = CliAuthFactory.getSupportedCliTypes().map(cli => cli.id);
     return Object.entries(configProviders)
-        .filter(([key]) => !cliIds.includes(key))
+        .filter(([key]) => key !== 'devin' && !cliIds.includes(key))
         .map(([key, config]) => ({
             provider: key,
             displayName: config.displayName || key,

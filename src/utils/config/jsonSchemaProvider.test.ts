@@ -83,6 +83,11 @@ before(async () => {
     }
 });
 
+test('内置 Devin 配置通过 provider schema 校验', () => {
+    const config = JSON.parse(readFileSync(new URL('../../providers/config/devin.json', import.meta.url), 'utf8'));
+    assert.equal(validateProviderConfig(config), true, JSON.stringify(validateProviderConfig.errors));
+});
+
 const cases = [
     { name: 'inherited Responses enabled', id: 'responses-model', useWebSocket: true, expected: true },
     { name: 'inherited Responses disabled', id: 'responses-model', useWebSocket: false, expected: true },

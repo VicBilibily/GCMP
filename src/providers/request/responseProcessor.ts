@@ -80,7 +80,7 @@ export function createResponseProcessor(
                 decoded.marker.subSessionId === subSessionId
             ) {
                 context.sdkUsageCache?.remember(options, { ...decoded.marker, provider: providerKey });
-                context.sdkReplayCache?.rememberGeminiReplay(
+                context.sdkReplayCache?.rememberNativeReplay(
                     { ...decoded.marker, provider: providerKey },
                     replayIdentity
                 );

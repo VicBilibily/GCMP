@@ -1,0 +1,29 @@
+{
+    "displayName": "Devin",
+    "baseUrl": "https://server.codeium.com",
+    "apiKeyTemplate": "devin-session-token$…",
+    "models": [
+        {
+            "id": "swe-2-1",
+            "name": "SWE-2.1",
+            "tooltip": "Devin · SWE-2.1",
+            "sdkMode": "devin",
+            "maxInputTokens": 198144,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["low", "medium", "high", "xhigh", "max"],
+            "reasoningDefault": "high",
+            "capabilities": { "toolCalling": true, "imageInput": true }
+        },
+        {
+            "id": "swe-2",
+            "name": "SWE-2",
+            "tooltip": "Devin · SWE-2",
+            "sdkMode": "devin",
+            "maxInputTokens": 198000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["medium", "high", "max"],
+            "reasoningDefault": "high",
+            "capabilities": { "toolCalling": true, "imageInput": true }
+        }
+    ]
+}

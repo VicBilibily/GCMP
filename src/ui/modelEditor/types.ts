@@ -121,7 +121,7 @@ export type WebViewMessage =
 /**
  * CLI 专用的提供商 ID，禁止在通用配置中使用（与旧 modelEditor.js 保持一致）
  */
-export const CLI_RESERVED_PROVIDERS = ['codex', 'grok'] as const;
+export const CLI_RESERVED_PROVIDERS = ['codex', 'grok', 'devin'] as const;
 
 /**
  * 模型列表端点（modelsEndpoint）常见预设值

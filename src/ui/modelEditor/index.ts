@@ -15,7 +15,7 @@ import { ConfigManager } from '../../utils/config/configManager';
 import { normalizeTokenPricing, serializeTokenPricingInput } from '../../utils/pricing/pricingTierResolver';
 import type { CustomHeaders, ModelTokenPricingInput, RateLimitConfig } from '../../types/sharedTypes';
 import { t } from '../../utils/runtime/l10n';
-import type { ModelFormData, ProviderOption, WebViewMessage } from './types';
+import { CLI_RESERVED_PROVIDERS, type ModelFormData, type ProviderOption, type WebViewMessage } from './types';
 import { normalizeCompatibleServiceTiers } from '../../utils/model/compatibleServiceTier';
 // 样式以 raw 字符串形式内联到 HTML（由 esbuild 的 inlineLessPlugin 处理）
 import modelEditorCss from './style.less?raw';
@@ -445,6 +445,9 @@ export class ModelEditor {
             });
         });
 
+        for (const id of CLI_RESERVED_PROVIDERS) {
+            providersMap.delete(id);
+        }
         webview.postMessage({
             command: 'setProviders',
             providers: Array.from(providersMap.values())

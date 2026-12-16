@@ -4,6 +4,7 @@ import { ZhipuProvider } from './zhipuProvider';
 import { MoonshotProvider } from './moonshotProvider';
 import { CliBaseProvider } from '../cli/cliBaseProvider';
 import { CodexProvider } from '../cli/codexProvider';
+import { DevinProvider } from './devinProvider';
 import { MiniMaxProvider } from './minimaxProvider';
 import { DashscopeProvider } from './dashscopeProvider';
 import { TencentProvider } from './tencentProvider';
@@ -94,6 +95,10 @@ export async function activateProviders(context: vscode.ExtensionContext): Promi
                 disposables = result.disposables;
             } else if (providerKey === 'codex') {
                 const result = CodexProvider.createAndActivate(context, providerKey, providerConfig);
+                provider = result.provider;
+                disposables = result.disposables;
+            } else if (providerKey === 'devin') {
+                const result = DevinProvider.createAndActivate(context, providerKey, providerConfig);
                 provider = result.provider;
                 disposables = result.disposables;
             } else if (cliAuthProviders.includes(providerKey)) {

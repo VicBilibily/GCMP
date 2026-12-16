@@ -28,7 +28,11 @@ import { isCancellationError } from '../utils/text/cancellationError';
 import { Logger } from '../utils/runtime/logger';
 import { RequestDiagnostics } from '../utils/net/requestDiagnostics';
 import { t } from '../utils/runtime/l10n';
-import { copyFinalStatusRecorded, hasFinalStatusRecorded } from '../utils/runtime/finalStatusMarker';
+import {
+    copyFinalStatusRecorded,
+    hasFinalStatusRecorded,
+    markFinalStatusRecorded
+} from '../utils/runtime/finalStatusMarker';
 import { ModelInfoCache } from '../utils/model/modelInfoCache';
 import { PromptAnalyzer } from '../utils/model/promptAnalyzer';
 import { SdkUsageCache } from '../utils/model/sdkUsageCache';
@@ -37,6 +41,7 @@ import { TokenCounter } from '../utils/model/tokenCounter';
 import { getEffectiveMaxInputTokens } from '../utils/model/languageModelInfo';
 import type { RetryableError } from '../utils/retry/retryManager';
 import * as liveMetrics from '../handlers/liveMetrics';
+import { handleDevinRequest } from '../handlers/devin/devinHandler';
 import { OpenAIHandler } from '../handlers/openai/openaiHandler';
 import { OpenAIClientFactory } from '../handlers/openai/transport/clientFactory';
 import { OpenAIChatMessageConverter } from '../handlers/openai/chat/messageConverter';
@@ -320,6 +325,15 @@ export class GenericModelProvider implements LanguageModelChatProvider {
             return modelConfig.provider;
         }
         return this.providerKey;
+    }
+
+    /** 默认使用通用 API Key。专用会话凭据由对应 provider 从独立存储中获取。 */
+    protected async ensureRequestCredential(providerKey: string): Promise<void> {
+        await ApiKeyManager.ensureApiKey(providerKey, this.providerConfig.displayName);
+    }
+
+    protected readRequestCredential(providerKey: string): Promise<string | undefined> {
+        return ApiKeyManager.getApiKey(providerKey);
     }
 
     /**
@@ -836,6 +850,9 @@ export class GenericModelProvider implements LanguageModelChatProvider {
         if (sdkMode === 'gemini-sse') {
             return 'Gemini SSE';
         }
+        if (sdkMode === 'devin') {
+            return 'Devin Connect';
+        }
         return 'OpenAI SDK';
     }
 
@@ -877,6 +894,10 @@ export class GenericModelProvider implements LanguageModelChatProvider {
         }
         const baseModelConfig = modelConfig;
         const sdkMode = modelConfig.sdkMode || 'openai';
+        const isDevin = sdkMode === 'devin';
+        if (isDevin !== (this.providerKey === 'devin') || isDevin !== (effectiveProviderKey === 'devin')) {
+            throw new Error('Devin credentials and protocol are restricted to the built-in Devin provider.');
+        }
         if (
             modelConfig.useWebSocket !== undefined &&
             (typeof modelConfig.useWebSocket !== 'boolean' || sdkMode !== 'openai-responses')
@@ -1229,7 +1250,7 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                         }
                         preferredBalanceCredentialId = balanceAffinity?.credentialId;
                         const requestApiKeyNames =
-                            requestId && !failoverAttempt ?
+                            requestId && !isDevin && !failoverAttempt ?
                                 await captureRequestApiKeyNames(effectiveProviderKey, requestSite, token)
                             :   undefined;
                         const handleRequestDispatched = (attemptStartedAt: number) => {
@@ -1282,7 +1303,7 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                                     await cancelled;
                                 }
                                 const apiKey = await Promise.race([
-                                    ApiKeyManager.getApiKey(effectiveProviderKey),
+                                    this.readRequestCredential(effectiveProviderKey),
                                     cancelled
                                 ]);
                                 if (token.isCancellationRequested) {
@@ -1345,7 +1366,7 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                             effectiveProviderKey,
                             attemptModelConfig
                         );
-                        if (token.isCancellationRequested) {
+                        if (token.isCancellationRequested || (isDevin && !requestApiKey)) {
                             throw new vscode.CancellationError();
                         }
                         statefulCredentialId =
@@ -1371,7 +1392,21 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                             sdkReplayCache
                         );
                         attemptDispatched = true;
-                        if (sdkMode === 'gemini-sse') {
+                        if (isDevin) {
+                            await handleDevinRequest(
+                                model,
+                                attemptModelConfig,
+                                attemptMessages,
+                                options,
+                                wrappedProgress,
+                                requestId,
+                                sessionId,
+                                token,
+                                requestApiKey,
+                                handleRequestDispatched,
+                                wasThrottled
+                            );
+                        } else if (sdkMode === 'gemini-sse') {
                             await this.geminiHandler.handleRequest(
                                 model,
                                 attemptModelConfig,
@@ -1481,7 +1516,12 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                             );
                         }
                         if (token.isCancellationRequested) {
-                            throw new vscode.CancellationError();
+                            const error = new vscode.CancellationError();
+                            if (isDevin) {
+                                // handler 已结算，避免在 await 返回时收到取消又记一次用量。
+                                markFinalStatusRecorded(error);
+                            }
+                            throw error;
                         }
                         // 成功：释放并发槽位但不退款（v1 不做结算）
                         if (limitHandle) {
@@ -1634,7 +1674,7 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                     if (token.isCancellationRequested || !isApiKeyFailoverError(error)) {
                         return decide(false, 'cancelled');
                     }
-                    if (hasReportedProgress) {
+                    if (hasReportedProgress || (isDevin && hasFinalStatusRecorded(error))) {
                         return decide(false, 'progress_reported');
                     }
                     if (hasGeminiPartialUsage(error)) {
@@ -1836,7 +1876,7 @@ export class GenericModelProvider implements LanguageModelChatProvider {
 
         try {
             // 确保对应提供商的 API 密钥存在
-            await ApiKeyManager.ensureApiKey(effectiveProviderKey, this.providerConfig.displayName);
+            await this.ensureRequestCredential(effectiveProviderKey);
 
             // API Key 确认后开始计时，避免用户输入/授权时间计入实时延迟。
             // 注意：该时间点是 provider 请求处理起点，不是严格的网络请求发出时刻；

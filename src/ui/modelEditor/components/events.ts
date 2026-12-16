@@ -149,8 +149,8 @@ export function bindEvents(state: EditorState, actions: Actions): void {
                 this.classList.add('invalid');
                 showGlobalError(
                     t(
-                        'Provider "{0}" is reserved for CLI use and cannot be used for custom models.',
-                        '提供商 "{0}" 为 CLI 专用，不可在自定义模型中使用',
+                        'Provider "{0}" uses dedicated authentication and cannot be used for custom models.',
+                        '提供商 "{0}" 使用专用认证，不可在自定义模型中使用',
                         this.value
                     )
                 );

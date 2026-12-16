@@ -140,6 +140,7 @@ const baseMarker: Marker = {
     responseId: 'response-1',
     completeThinking: '保留明文思考\\路径\n下一步',
     completeSignature: 'signature-1',
+    devin: { uid: 'swe-2-high', signature: 'AQI=' },
     encryptedReasoning: [{ encryptedContent: 'cipher-1', reasoningId: 'rs_1' }],
     encryptedThinkingData: ['redacted-1', 'redacted-2'],
     geminiContents: [{ role: 'model', parts: [{ text: 'raw-state', thoughtSignature: 'gemini-signature' }] }],
@@ -217,6 +218,7 @@ function readMarker(part: vscode.LanguageModelChatMessage['content'][number]): S
 
 const strippedFields = [
     'completeSignature',
+    'devin',
     'encryptedReasoning',
     'encryptedThinkingData',
     'geminiContents',

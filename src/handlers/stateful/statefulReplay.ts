@@ -32,26 +32,23 @@ interface ReplayIdentity {
 
 const MAX_SDK_REPLAY_BINDINGS = 1_000;
 const SDK_REPLAY_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
-const MAX_GEMINI_REPLAY_BYTES = 16 * 1024 * 1024;
+const MAX_SDK_REPLAY_BYTES = 16 * 1024 * 1024;
 
-interface GeminiReplayCall {
+interface ReplayCall {
     callId: string;
     name: string;
     input: object;
 }
 
-interface GeminiReplayEntry {
+interface ReplayEntry {
     data: Uint8Array;
     expiresAt: number;
+    ambiguous?: boolean;
 }
 
-function geminiReplayKey(
-    identity: ReplayIdentity,
-    calls: GeminiReplayCall[],
-    signatures: string[]
-): string | undefined {
+function nativeReplayKey(identity: ReplayIdentity, calls: ReplayCall[], signatures: string[]): string | undefined {
     if (
-        identity.sdkMode !== 'gemini' ||
+        (identity.sdkMode !== 'gemini' && identity.sdkMode !== 'devin') ||
         !identity.credentialId ||
         !identity.sessionId.trim() ||
         (calls.length === 0 && signatures.length === 0) ||
@@ -108,8 +105,8 @@ function replayIdentityHash(identity: ReplayIdentity): string {
 
 export class SdkReplayCache {
     private readonly bindings = new Map<string, number>();
-    private readonly geminiReplays = new Map<string, GeminiReplayEntry>();
-    private geminiReplayBytes = 0;
+    private readonly nativeReplays = new Map<string, ReplayEntry>();
+    private nativeReplayBytes = 0;
     private disposed = false;
 
     constructor(private readonly now: () => number = () => Date.now()) {}
@@ -134,88 +131,108 @@ export class SdkReplayCache {
         }
     }
 
-    rememberGeminiReplay(marker: StatefulMarkerContainer, identity: ReplayIdentity): void {
+    rememberNativeReplay(marker: StatefulMarkerContainer, identity: ReplayIdentity): void {
         if (
             this.disposed ||
-            marker.sdkMode !== 'gemini' ||
+            marker.sdkMode !== identity.sdkMode ||
+            (marker.sdkMode !== 'gemini' && marker.sdkMode !== 'devin') ||
             marker.provider !== identity.provider ||
             marker.modelId !== identity.modelId ||
             marker.sessionId !== identity.sessionId ||
-            marker.subSessionId !== identity.subSessionId ||
-            !marker.geminiRequestIdentity ||
-            !marker.geminiContents?.length
+            marker.subSessionId !== identity.subSessionId
         ) {
             return;
         }
         this.prune();
         try {
-            if (marker.geminiContents.some(content => content.role !== 'model')) {
-                return;
-            }
-            const nativeCalls = marker.geminiContents.flatMap(content =>
-                content.parts.flatMap(part => (part.functionCall ? [part.functionCall] : []))
-            );
-            const references = marker.geminiToolCalls ?? [];
-            if (nativeCalls.length !== references.length) {
-                return;
-            }
-            const calls: GeminiReplayCall[] = [];
-            for (const [index, call] of nativeCalls.entries()) {
-                const reference = references[index];
-                if (reference.name !== call.name || reference.upstreamCallId !== call.id) {
-                    return;
-                }
-                calls.push({ callId: reference.localCallId, name: reference.name, input: call.args ?? {} });
-            }
-            const signatures = (marker.geminiThoughtSignatures ?? []).map(item => item.signature);
-            const key = geminiReplayKey(identity, calls, signatures);
-            if (!key) {
-                return;
-            }
-            const data = encodeStatefulMarker(identity.modelId, {
+            const calls: ReplayCall[] = [];
+            let signatures: string[] = [];
+            const replay: Omit<StatefulMarkerContainer, 'extension'> = {
                 provider: identity.provider,
                 modelId: identity.modelId,
-                sdkMode: 'gemini',
+                sdkMode: marker.sdkMode,
                 sessionId: identity.sessionId,
                 subSessionId: identity.subSessionId,
                 statefulCredentialId: identity.credentialId,
-                responseId: '',
-                geminiRequestIdentity: marker.geminiRequestIdentity,
-                geminiContents: marker.geminiContents,
-                geminiThoughtSignatures: marker.geminiThoughtSignatures,
-                geminiToolCalls: marker.geminiToolCalls
-            });
-            if (data.byteLength > MAX_GEMINI_REPLAY_BYTES) {
+                responseId: ''
+            };
+            if (marker.sdkMode === 'devin') {
+                if (!marker.devin?.uid || !marker.toolCalls?.length) {
+                    return;
+                }
+                for (const call of marker.toolCalls) {
+                    calls.push({ callId: call.id, name: call.name, input: JSON.parse(call.argumentsJson) as object });
+                }
+                replay.devin = marker.devin;
+                replay.completeThinking = marker.devin.thinkingRedacted ? undefined : marker.completeThinking;
+            } else {
+                if (
+                    !marker.geminiRequestIdentity ||
+                    !marker.geminiContents?.length ||
+                    marker.geminiContents.some(content => content.role !== 'model')
+                ) {
+                    return;
+                }
+                const nativeCalls = marker.geminiContents.flatMap(content =>
+                    content.parts.flatMap(part => (part.functionCall ? [part.functionCall] : []))
+                );
+                const references = marker.geminiToolCalls ?? [];
+                if (nativeCalls.length !== references.length) {
+                    return;
+                }
+                for (const [index, call] of nativeCalls.entries()) {
+                    const reference = references[index];
+                    if (reference.name !== call.name || reference.upstreamCallId !== call.id) {
+                        return;
+                    }
+                    calls.push({ callId: reference.localCallId, name: reference.name, input: call.args ?? {} });
+                }
+                signatures = (marker.geminiThoughtSignatures ?? []).map(item => item.signature);
+                replay.geminiRequestIdentity = marker.geminiRequestIdentity;
+                replay.geminiContents = marker.geminiContents;
+                replay.geminiThoughtSignatures = marker.geminiThoughtSignatures;
+                replay.geminiToolCalls = marker.geminiToolCalls;
+            }
+
+            const key = nativeReplayKey(identity, calls, signatures);
+            if (!key) {
                 return;
             }
-            this.deleteGeminiReplay(key);
-            this.geminiReplays.set(key, { data, expiresAt: this.now() + SDK_REPLAY_TTL_MS });
-            this.geminiReplayBytes += data.byteLength;
-            while (
-                this.geminiReplays.size > MAX_SDK_REPLAY_BINDINGS ||
-                this.geminiReplayBytes > MAX_GEMINI_REPLAY_BYTES
-            ) {
-                const oldest = this.geminiReplays.keys().next().value;
+            const data = encodeStatefulMarker(identity.modelId, replay);
+            const previous = this.nativeReplays.get(key);
+            if (marker.sdkMode === 'devin' && previous) {
+                // SDK 历史没有原始 marker。同一工具调用对应不同签名时，无法安全选择其中一份。
+                previous.ambiguous ||= Buffer.compare(previous.data, data) !== 0;
+                return;
+            }
+            if (data.byteLength > MAX_SDK_REPLAY_BYTES) {
+                return;
+            }
+            this.deleteNativeReplay(key);
+            this.nativeReplays.set(key, { data, expiresAt: this.now() + SDK_REPLAY_TTL_MS });
+            this.nativeReplayBytes += data.byteLength;
+            while (this.nativeReplays.size > MAX_SDK_REPLAY_BINDINGS || this.nativeReplayBytes > MAX_SDK_REPLAY_BYTES) {
+                const oldest = this.nativeReplays.keys().next().value;
                 if (oldest === undefined) {
                     break;
                 }
-                this.deleteGeminiReplay(oldest);
+                this.deleteNativeReplay(oldest);
             }
         } catch {
             return;
         }
     }
 
-    getGeminiReplay(
+    getNativeReplay(
         content: vscode.LanguageModelChatMessage['content'],
         identity: ReplayIdentity
     ): Uint8Array | undefined {
-        if (this.disposed || identity.sdkMode !== 'gemini') {
+        if (this.disposed || (identity.sdkMode !== 'gemini' && identity.sdkMode !== 'devin')) {
             return undefined;
         }
         this.prune();
         try {
-            const calls: GeminiReplayCall[] = [];
+            const calls: ReplayCall[] = [];
             const signatures: string[] = [];
             for (const part of content) {
                 if (part instanceof vscode.LanguageModelToolCallPart) {
@@ -242,9 +259,9 @@ export class SdkReplayCache {
                     }
                 }
             }
-            const key = geminiReplayKey(identity, calls, signatures);
-            const entry = key ? this.geminiReplays.get(key) : undefined;
-            return entry ? Uint8Array.from(entry.data) : undefined;
+            const key = nativeReplayKey(identity, calls, signatures);
+            const entry = key ? this.nativeReplays.get(key) : undefined;
+            return entry && !entry.ambiguous ? Uint8Array.from(entry.data) : undefined;
         } catch {
             return undefined;
         }
@@ -269,15 +286,15 @@ export class SdkReplayCache {
     dispose(): void {
         this.disposed = true;
         this.bindings.clear();
-        this.geminiReplays.clear();
-        this.geminiReplayBytes = 0;
+        this.nativeReplays.clear();
+        this.nativeReplayBytes = 0;
     }
 
-    private deleteGeminiReplay(key: string): void {
-        const entry = this.geminiReplays.get(key);
+    private deleteNativeReplay(key: string): void {
+        const entry = this.nativeReplays.get(key);
         if (entry) {
-            this.geminiReplayBytes -= entry.data.byteLength;
-            this.geminiReplays.delete(key);
+            this.nativeReplayBytes -= entry.data.byteLength;
+            this.nativeReplays.delete(key);
         }
     }
 
@@ -288,9 +305,9 @@ export class SdkReplayCache {
                 this.bindings.delete(key);
             }
         }
-        for (const [key, entry] of this.geminiReplays) {
+        for (const [key, entry] of this.nativeReplays) {
             if (entry.expiresAt <= now) {
-                this.deleteGeminiReplay(key);
+                this.deleteNativeReplay(key);
             }
         }
     }
@@ -312,7 +329,7 @@ export function filterStatefulReplay(
                 part => part instanceof vscode.LanguageModelDataPart && isStatefulMarkerMimeType(part.mimeType)
             )
         ) {
-            const replay = sdkReplayCache.getGeminiReplay(message.content, expected);
+            const replay = sdkReplayCache.getNativeReplay(message.content, expected);
             if (replay) {
                 message = {
                     ...message,
@@ -349,6 +366,7 @@ export function filterStatefulReplay(
                 marker.sdkMode === expected.sdkMode &&
                 marker.sessionId === expected.sessionId &&
                 marker.subSessionId === expected.subSessionId &&
+                (marker.sdkMode !== 'devin' || Boolean(credentialId)) &&
                 (credentialId === undefined || credentialId === expected.credentialId) &&
                 (affinityCredentialId === undefined || affinityCredentialId === expected.credentialId) &&
                 (marker.continuity === undefined || credentialId !== undefined || affinityCredentialId !== undefined);
@@ -423,6 +441,7 @@ export function filterStatefulReplay(
                                     ...decoded.marker,
                                     responseId: '',
                                     completeSignature: undefined,
+                                    devin: undefined,
                                     encryptedReasoning: undefined,
                                     encryptedThinkingData: undefined,
                                     geminiContents: undefined,

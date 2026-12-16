@@ -240,7 +240,8 @@ export class ConfigSetStore {
     }
 
     static getSwitchMode(slot: string): ConfigSetSwitchMode {
-        if (!this.context) {
+        // Devin 会话不参与轮换，忽略旧版同名自定义提供商留下的配置。
+        if (!this.context || slot === 'devin') {
             return 'off';
         }
         const mode = this.context.globalState.get<ConfigSetSwitchMode>(this.switchModeKey(slot));

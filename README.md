@@ -244,6 +244,11 @@ irm https://x.ai/cli/install.ps1 | iex
 - **用量查询**：已支持状态栏显示 Grok/SuperGrok 订阅剩余额度与重置时间。优先展示每周额度；统一账单账户会展示月度额度。
 - **独立代理设置**：可通过当前机器的 `gcmp.machineOverrides.grok.proxy` 指定 Grok 请求代理。自定义 Grok CLI billing 服务地址时，可设置环境变量 `GROK_CLI_CHAT_PROXY_BASE_URL`。
 
+### [**Devin**](https://devin.ai)
+
+- **登录**：运行 `GCMP: 管理 Devin 登录和模型`，通过浏览器授权后粘贴授权码，也可导入 Devin CLI 的 `credentials.toml` 或输入会话令牌。
+- **模型与用量**：按账号加载可用模型和推理档位。状态栏显示每日、每周剩余额度及重置时间。
+
 ## ⚙️ 高级配置
 
 GCMP 支持通过 VS Code 设置来自定义AI模型的行为参数，让您获得更个性化的AI助手体验。

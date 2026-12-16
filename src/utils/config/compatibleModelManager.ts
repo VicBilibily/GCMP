@@ -14,6 +14,7 @@ import { sanitizeConfigForLogging } from '../net/proxyAgent';
 import { ModelEditor } from '../../ui/modelEditor';
 import type {
     AnthropicPromptCacheTtl,
+    ModelConfig,
     ModelTokenPricingInput,
     NativeToolConfig,
     RateLimitConfig,
@@ -190,7 +191,7 @@ export class CompatibleModelManager {
     static readonly onDidChangeModels = CompatibleModelManager._onDidChangeModels.event;
     private static isSaving = false; // 标记是否正在保存，避免触发配置监听器
 
-    static getSdkModeLabel(sdkMode: CompatibleModelConfig['sdkMode']): string {
+    static getSdkModeLabel(sdkMode: ModelConfig['sdkMode']): string {
         switch (sdkMode) {
             case 'anthropic':
                 return 'Anthropic';
@@ -201,6 +202,8 @@ export class CompatibleModelManager {
                 return 'OpenAI';
             case 'gemini-sse':
                 return 'Gemini';
+            case 'devin':
+                return 'Devin';
         }
     }
 

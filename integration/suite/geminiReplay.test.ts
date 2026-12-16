@@ -409,7 +409,7 @@ suite('SDK Gemini 本地完整回放', () => {
         test(`拒绝身份变化 ${JSON.stringify(change)}`, () => {
             const current = fixture();
             current.store();
-            assert.ok(current.cache.getGeminiReplay(current.content, current.replayIdentity));
+            assert.ok(current.cache.getNativeReplay(current.content, current.replayIdentity));
             const filtered = filterStatefulReplay(
                 current.history,
                 { ...current.replayIdentity, ...change },
@@ -483,7 +483,7 @@ suite('SDK Gemini 本地完整回放', () => {
                     ) as unknown as vscode.LanguageModelChatMessage['content'][number];
                 }
             }
-            assert.equal(current.cache.getGeminiReplay(current.content, current.replayIdentity), undefined);
+            assert.equal(current.cache.getNativeReplay(current.content, current.replayIdentity), undefined);
         });
     }
 
@@ -516,7 +516,7 @@ suite('SDK Gemini 本地完整回放', () => {
             context: { after: 2, before: 1 },
             value: 'first'
         });
-        const data = current.cache.getGeminiReplay(current.content, current.replayIdentity);
+        const data = current.cache.getNativeReplay(current.content, current.replayIdentity);
         assert.ok(data);
         data.fill(0);
         current.raw.push({ text: 'later mutation' });
@@ -554,7 +554,7 @@ suite('SDK Gemini 本地完整回放', () => {
                 : change === 'wrong session' ? { sessionId: 'other' }
                 : {}
             );
-            assert.equal(current.cache.getGeminiReplay(current.content, current.replayIdentity), undefined, change);
+            assert.equal(current.cache.getNativeReplay(current.content, current.replayIdentity), undefined, change);
             current.source.dispose();
         }
     });
@@ -564,14 +564,14 @@ suite('SDK Gemini 本地完整回放', () => {
         const current = fixture(() => now);
         current.store();
         now = 7 * 24 * 60 * 60 * 1000 - 1;
-        assert.ok(current.cache.getGeminiReplay(current.content, current.replayIdentity));
+        assert.ok(current.cache.getNativeReplay(current.content, current.replayIdentity));
         now++;
-        assert.equal(current.cache.getGeminiReplay(current.content, current.replayIdentity), undefined);
+        assert.equal(current.cache.getNativeReplay(current.content, current.replayIdentity), undefined);
         current.store();
-        assert.ok(current.cache.getGeminiReplay(current.content, current.replayIdentity));
+        assert.ok(current.cache.getNativeReplay(current.content, current.replayIdentity));
         current.cache.dispose();
         current.store();
-        assert.equal(current.cache.getGeminiReplay(current.content, current.replayIdentity), undefined);
+        assert.equal(current.cache.getNativeReplay(current.content, current.replayIdentity), undefined);
     });
 
     test('容量限制淘汰最旧项，刷新不重复累计容量', () => {
@@ -585,12 +585,12 @@ suite('SDK Gemini 本地完整回放', () => {
                 ]
             });
         }
-        assert.equal(current.cache.getGeminiReplay(current.content, current.replayIdentity), undefined);
+        assert.equal(current.cache.getNativeReplay(current.content, current.replayIdentity), undefined);
         current.store();
         for (let index = 0; index < 1001; index++) {
             current.store();
         }
-        assert.ok(current.cache.getGeminiReplay(current.content, current.replayIdentity));
+        assert.ok(current.cache.getNativeReplay(current.content, current.replayIdentity));
     });
 
     test('总字节上限淘汰旧项，过大单项不覆盖已存在的有效状态', function () {
@@ -598,12 +598,12 @@ suite('SDK Gemini 本地完整回放', () => {
         const current = fixture();
         const large = { role: 'model' as const, parts: [...current.raw, { text: 'x'.repeat(9 * 1024 * 1024) }] };
         current.store({ geminiContents: [large] });
-        assert.ok(current.cache.getGeminiReplay(current.content, current.replayIdentity));
+        assert.ok(current.cache.getNativeReplay(current.content, current.replayIdentity));
         current.store({
             geminiContents: [large],
             geminiToolCalls: [{ localCallId: 'new-local', name: 'read_file' }, current.marker.geminiToolCalls![1]]
         });
-        assert.equal(current.cache.getGeminiReplay(current.content, current.replayIdentity), undefined);
+        assert.equal(current.cache.getNativeReplay(current.content, current.replayIdentity), undefined);
         current.store();
         current.store({
             geminiContents: [{ role: 'model', parts: [...current.raw, { text: 'x'.repeat(17 * 1024 * 1024) }] }]
