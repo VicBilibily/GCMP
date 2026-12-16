@@ -201,7 +201,7 @@ export class ConfigManager {
         const lookupKeys = new Set<string>([providerKey]);
 
         // 内置 provider：直接返回自身
-        if (providerKey in configProviders) {
+        if (providerKey === 'devin' || providerKey in configProviders) {
             Logger.debug(
                 `[Config] getProxyLookupKeys("${providerKey}"): built-in provider, returning [${providerKey}]`
             );

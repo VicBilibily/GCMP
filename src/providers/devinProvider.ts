@@ -3,8 +3,12 @@ import * as vscode from 'vscode';
 import { DEVIN_SESSION, devinFetch, manageDevinLogin } from '../cli/auth/devinAuth';
 import { DevinHandler } from '../handlers/devin/devinHandler';
 import { DEVIN_SERVER, getDevinModels } from '../handlers/devin/protocol';
+import { RateLimiter } from '../rateLimit/rateLimiter';
+import type { RateLimitRefund } from '../rateLimit/rateLimitStore';
 import type { ModelConfig, ProviderConfig } from '../types/sharedTypes';
 import { TokenUsagesManager } from '../usages/usagesManager';
+import { ConfigManager } from '../utils/config/configManager';
+import { RetryManager } from '../utils/retry/retryManager';
 import { GenericModelProvider } from './genericModelProvider';
 
 export class DevinProvider extends GenericModelProvider {
@@ -92,6 +96,17 @@ export class DevinProvider extends GenericModelProvider {
         }
     }
 
+    override provideLanguageModelChatResponse(
+        model: vscode.LanguageModelChatInformation,
+        messages: vscode.LanguageModelChatMessage[],
+        options: vscode.ProvideLanguageModelChatResponseOptions,
+        progress: vscode.Progress<vscode.LanguageModelResponsePart2>,
+        token: vscode.CancellationToken
+    ) {
+        const history = this.catalog?.handler.restoreMarkers(messages) ?? messages;
+        return super.provideLanguageModelChatResponse(model, history, options, progress, token);
+    }
+
     protected override async ensureRequestCredential() {
         if (!this.catalog) {
             throw new vscode.CancellationError();
@@ -106,31 +121,87 @@ export class DevinProvider extends GenericModelProvider {
         progress: vscode.Progress<vscode.LanguageModelResponsePart2>,
         requestId: string,
         sessionId: string,
-        token: vscode.CancellationToken
+        token: vscode.CancellationToken,
+        providerKey: string,
+        _requestStartTime: number,
+        totalInputTokens: number,
+        onAttemptStarted?: (time: number) => void,
+        onThrottled?: () => void
     ) {
         const session = await this.secrets.get(DEVIN_SESSION);
+        const catalog = this.catalog;
         if (
             !session ||
-            this.catalog?.account !== hash('sha256', session) ||
+            catalog?.account !== hash('sha256', session) ||
             !this.providerConfig.models.includes(config) ||
             token.isCancellationRequested
         ) {
             throw new vscode.CancellationError();
         }
+        const retry = new RetryManager(this.getRequestRetryConfig(providerKey));
+        const models = ConfigManager.getProviderOverrides().devin?.models;
+        const limit = Array.isArray(models) ? models.find(model => model.id === config.id)?.limit : undefined;
+        let reported = false;
+        let wasThrottled = false;
+        let requestMetricStartTime: number | undefined;
+        const report = (part: vscode.LanguageModelResponsePart2) => {
+            reported = true;
+            progress.report(part);
+        };
         const controller = new AbortController();
+        const attempt = async () => {
+            const handle = await this.acquireRateLimit(
+                providerKey,
+                { ...config, limit },
+                totalInputTokens,
+                token,
+                requestId,
+                () => {
+                    wasThrottled = true;
+                    onThrottled?.();
+                }
+            );
+            let refund: RateLimitRefund | undefined = handle?.costs;
+            try {
+                controller.signal.throwIfAborted();
+                requestMetricStartTime = Date.now();
+                onAttemptStarted?.(requestMetricStartTime);
+                refund = { tokens: handle?.costs.tokens };
+                const usage = await catalog.handler.chat(
+                    session,
+                    config,
+                    messages,
+                    options,
+                    { report },
+                    sessionId,
+                    controller.signal
+                );
+                refund = undefined;
+                return usage;
+            } finally {
+                if (handle) {
+                    RateLimiter.release(handle, refund);
+                }
+            }
+        };
+
         const subscription = token.onCancellationRequested(() => controller.abort());
         try {
-            const rawUsage = await this.catalog.handler.chat(
-                session,
-                config,
-                messages,
-                options,
-                progress,
-                sessionId,
-                controller.signal
+            const rawUsage = await retry.executeWithRetry(
+                attempt,
+                error => !reported && !token.isCancellationRequested && this.shouldRetryRequest(error),
+                this.providerConfig.displayName,
+                { shouldCancel: () => token.isCancellationRequested }
             );
             if (requestId) {
-                TokenUsagesManager.instance.updateActualTokens({ requestId, sessionId, rawUsage, status: 'completed' });
+                TokenUsagesManager.instance.updateActualTokens({
+                    requestId,
+                    sessionId,
+                    rawUsage,
+                    status: 'completed',
+                    requestMetricStartTime,
+                    wasThrottled
+                });
             }
         } catch (error) {
             throw token.isCancellationRequested ? new vscode.CancellationError() : error;

@@ -846,6 +846,30 @@ export class JsonSchemaProvider {
             allProviderEntries[providerKey] = config.displayName || providerKey;
             patternProperties[providerKeyPattern(providerKey)] = this.createProviderSchema(providerKey, config);
         }
+        // Devin 的模型和端点由登录会话决定，只开放请求调度和代理设置。
+        allProviderEntries.devin = 'Devin';
+        patternProperties['^devin$'] = {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                proxy: this.getSynchronizedProxySchema('provider'),
+                retry: this.getProviderRetryOverrideSchema(),
+                limit: this.getRateLimitSchema(),
+                models: {
+                    type: 'array',
+                    items: {
+                        type: 'object',
+                        required: ['id'],
+                        additionalProperties: false,
+                        properties: {
+                            id: { type: 'string', minLength: 1 },
+                            proxy: this.getSynchronizedProxySchema('model'),
+                            limit: this.getRateLimitSchema()
+                        }
+                    }
+                }
+            }
+        };
 
         // 2. 已知提供商（aihubmix, openrouter, siliconflow 等）
         for (const [providerKey, knownConfig] of Object.entries(KnownProviders)) {

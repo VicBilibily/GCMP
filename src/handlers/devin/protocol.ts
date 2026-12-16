@@ -27,6 +27,8 @@ export class Message {
                 this.bytes.set(field, values);
             } else if (type === WireType.Varint) {
                 this.numbers.set(field, Number(reader.uint64()));
+            } else if (type === WireType.Bit32) {
+                this.numbers.set(field, reader.float());
             } else {
                 reader.skip(type, field);
             }
@@ -43,6 +45,45 @@ export class Message {
 
     messages(field: number): Message[] {
         return this.values(field).map(value => new Message(value));
+    }
+}
+
+export class DevinUsage {
+    private readonly tokens = new Map<number, number>();
+    private readonly metrics = new Map<string, number>();
+
+    read(frame: Message) {
+        for (const usage of frame.messages(7)) {
+            for (const [field, count] of usage.numbers) {
+                this.tokens.set(field, count);
+            }
+        }
+        for (const group of frame.messages(28)) {
+            if (group.text(1).toLowerCase() !== 'token usage') {
+                continue;
+            }
+            for (const metric of group.messages(2)) {
+                const count = metric.messages(4)[0]?.numbers.get(2);
+                if (count !== undefined && Number.isSafeInteger(count) && count >= 0) {
+                    this.metrics.set(metric.text(5), count);
+                }
+            }
+        }
+    }
+
+    getUsage() {
+        const input = this.tokens.get(2) ?? this.metrics.get('input_tokens');
+        const output = this.tokens.get(3) ?? this.metrics.get('output_tokens');
+        const write = this.tokens.get(4);
+        const read = this.tokens.get(5) ?? this.metrics.get('cached_input_tokens');
+        if ((input ?? output ?? write ?? read) !== undefined) {
+            return {
+                input_tokens: input ?? 0,
+                output_tokens: output ?? 0,
+                cache_creation_input_tokens: write ?? 0,
+                cache_read_input_tokens: read ?? 0
+            };
+        }
     }
 }
 
@@ -77,8 +118,10 @@ async function post(fetch: typeof globalThis.fetch, token: string, signal: Abort
         signal
     });
     if (!response.ok || !response.body || response.headers.get('content-type')?.split(';')[0].trim() !== type) {
-        await response.body?.cancel();
-        throw new Error(`Devin: ${method} failed (HTTP ${response.status})`);
+        void response.body?.cancel().catch(() => undefined);
+        throw Object.assign(new Error(`Devin: ${method} failed (HTTP ${response.status})`), {
+            status: response.status
+        });
     }
     return response.body as ReadableStream<Uint8Array>;
 }
@@ -146,7 +189,7 @@ export async function* streamDevinChat(
         }
         const payload = flags & 1 ? await unzip(data, { maxOutputLength: MAX_FRAME }) : data;
         if (flags & endStreamFlag) {
-            if (payload.length && endStreamFromJson(payload).error) {
+            if (endStreamFromJson(payload).error) {
                 throw new Error('Devin: chat request failed');
             }
             ended = true;

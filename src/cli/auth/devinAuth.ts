@@ -1,14 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { getDevinModels } from '../../handlers/devin/protocol';
+import type { ModelConfig } from '../../types/sharedTypes';
 import { ConfigManager } from '../../utils/config/configManager';
 import { t } from '../../utils/runtime/l10n';
 
 // 使用独立会话，避免通用 API Key 配置将令牌发送到自定义端点。
 export const DEVIN_SESSION = 'devin.sessionToken';
 
-export function devinFetch() {
-    return ConfigManager.createProxyAwareFetch({ providerKey: 'devin', skipHar: true });
+export function devinFetch(modelConfig?: ModelConfig) {
+    return ConfigManager.createProxyAwareFetch({ providerKey: 'devin', modelConfig, skipHar: true });
 }
 
 async function browserLogin(signal: AbortSignal) {
