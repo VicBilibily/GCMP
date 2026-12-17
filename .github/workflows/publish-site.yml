@@ -9,6 +9,7 @@ on:
             - 'src/utils/metadata/**'
             - 'package.json'
             - '.github/workflows/publish-site.yml'
+            - '.github/actions/wait-for-pages-artifact/**'
     workflow_dispatch:
 
 permissions:
@@ -38,7 +39,15 @@ jobs:
               with:
                   node-version: '22.22.3'
                   cache: 'npm'
-                  cache-dependency-path: website/package-lock.json
+                  cache-dependency-path: |
+                      website/package-lock.json
+                      .github/actions/wait-for-pages-artifact/package-lock.json
+
+            - name: Prepare Pages artifact check
+              working-directory: .github/actions/wait-for-pages-artifact
+              run: |
+                  npm ci --ignore-scripts --no-audit --no-fund
+                  npm test
 
             - name: Install dependencies
               run: npm ci
@@ -54,9 +63,15 @@ jobs:
               uses: actions/configure-pages@v5
 
             - name: Upload site artifact
+              id: upload
               uses: actions/upload-pages-artifact@v3
               with:
                   path: website/dist/client
+
+            - name: Wait for Pages artifact
+              uses: ./.github/actions/wait-for-pages-artifact
+              with:
+                  artifact_id: ${{ steps.upload.outputs.artifact_id }}
 
             - name: Deploy to GitHub Pages
               uses: actions/deploy-pages@v4

@@ -1,0 +1,9 @@
+name: Wait for Pages artifact
+description: Check that deploy-pages can resolve the uploaded github-pages artifact
+inputs:
+    artifact_id:
+        description: Artifact ID returned by upload-pages-artifact
+        required: true
+runs:
+    using: node24
+    main: index.mjs

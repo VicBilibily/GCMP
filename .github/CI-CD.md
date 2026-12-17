@@ -28,6 +28,14 @@
 - 自动发布到 VS Code 扩展商店
 - 将 VSIX 文件作为 Release 资产上传（使用现代化的 action）
 
+### 3. 官网发布工作流 (`publish-site.yml`)
+
+`main` 上的官网、模型配置、元数据、根 `package.json`、发布工作流或其本地 Action 变更会触发发布，也可手动运行。
+
+- 构建并上传官网后，[产物检查](./actions/wait-for-pages-artifact/action.yml) 通过 `@actions/artifact` 查询与 `deploy-pages` 相同的当前运行产物列表。只有 `github-pages` 唯一且 ID 与本次上传一致时才部署。
+- 立即检查，未就绪时每 3 秒重查，最多等待 60 秒。超时或 SDK 查询失败会阻止部署，不自动重试发布请求。
+- 检查使用独立的锁文件和 Actions 运行时凭据，无需额外 Secrets。在 `.github/actions/wait-for-pages-artifact` 下运行 `npm ci --ignore-scripts` 和 `npm test` 可本地验证轮询逻辑。
+
 ## 🔑 必需的 Secrets 配置
 
 在 GitHub 仓库中需要配置以下 Secrets：

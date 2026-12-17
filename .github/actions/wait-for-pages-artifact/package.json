@@ -1,0 +1,11 @@
+{
+    "name": "wait-for-pages-artifact",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node --test index.test.mjs"
+    },
+    "dependencies": {
+        "@actions/artifact": "6.3.1"
+    }
+}
