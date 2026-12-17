@@ -2,6 +2,18 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.14] - 2026-12-17
+
+### 新增
+
+- **Devin 通道**：运行 `GCMP: 管理 Devin 登录和模型`，粘贴浏览器授权码或导入 Devin CLI 的 `credentials.toml` 即可登录。GCMP 会自动加载当前账号可用的模型，支持多轮流式对话、并行工具调用和 Token 用量统计。可为 Devin 单独配置代理、限流和请求重试。 [#473](https://github.com/VicBilibily/GCMP/pull/473)
+
+---
+
+### Added
+
+- **Devin provider**: Run `GCMP: Manage Devin Sign-in and Models` to sign in with a code from your browser or import the Devin CLI `credentials.toml` file. GCMP automatically loads the models available to your account and supports multi-turn streaming chat, parallel tool calls, and token usage tracking. You can configure proxy settings, rate limits, and request retries separately for Devin. [#473](https://github.com/VicBilibily/GCMP/pull/473)
+
 ## [0.29.13] - 2026-12-15
 
 ### 修复
