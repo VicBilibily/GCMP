@@ -4,6 +4,7 @@ import { ZhipuProvider } from './zhipuProvider';
 import { MoonshotProvider } from './moonshotProvider';
 import { CliBaseProvider } from '../cli/cliBaseProvider';
 import { CodexProvider } from '../cli/codexProvider';
+import { DevinProvider } from './devinProvider';
 import { MiniMaxProvider } from './minimaxProvider';
 import { DashscopeProvider } from './dashscopeProvider';
 import { TencentProvider } from './tencentProvider';
@@ -29,6 +30,12 @@ export async function activateProviders(context: vscode.ExtensionContext): Promi
     }
 
     TokenCounter.setExtensionPath(context.extensionPath);
+    try {
+        registerProvider('devin', DevinProvider.createAndActivate(context).provider);
+    } catch (error) {
+        Logger.error('Failed to register Devin provider:', error);
+    }
+
     Logger.debug(`Starting parallel registration for ${Object.keys(configProvider).length} providers...`);
 
     const cliAuthProviders = CliAuthFactory.getSupportedCliTypes().map(cli => cli.id);

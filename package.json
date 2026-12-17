@@ -290,6 +290,11 @@
                 "category": "GCMP"
             },
             {
+                "command": "gcmp.devin.configWizard",
+                "title": "%command.devin.configWizard%",
+                "category": "GCMP"
+            },
+            {
                 "command": "gcmp.compatible.manageModels",
                 "title": "%command.compatible.manageModels%",
                 "category": "GCMP"
@@ -807,6 +812,11 @@
                 "vendor": "gcmp.grok",
                 "displayName": "GCMP · Grok Build",
                 "managementCommand": "gcmp.grok.configWizard"
+            },
+            {
+                "vendor": "gcmp.devin",
+                "displayName": "GCMP · Devin",
+                "managementCommand": "gcmp.devin.configWizard"
             },
             {
                 "vendor": "gcmp.compatible",
@@ -1383,6 +1393,8 @@
     },
     "dependencies": {
         "@anthropic-ai/sdk": "^0.80.0",
+        "@bufbuild/protobuf": "^2.17.0",
+        "@connectrpc/connect": "2.4.1",
         "@microsoft/tiktokenizer": "^1.0.10",
         "@modelcontextprotocol/sdk": "^1.29.0",
         "@vscode/chat-lib": "^0.66.0",

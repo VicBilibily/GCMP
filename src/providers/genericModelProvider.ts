@@ -1790,6 +1790,10 @@ export class GenericModelProvider implements LanguageModelChatProvider {
         };
     }
 
+    protected async ensureRequestCredential(providerKey: string): Promise<void> {
+        await ApiKeyManager.ensureApiKey(providerKey, this.providerConfig.displayName);
+    }
+
     async provideLanguageModelChatResponse(
         model: LanguageModelChatInformation,
         messages: Array<LanguageModelChatMessage>,
@@ -1836,7 +1840,7 @@ export class GenericModelProvider implements LanguageModelChatProvider {
 
         try {
             // 确保对应提供商的 API 密钥存在
-            await ApiKeyManager.ensureApiKey(effectiveProviderKey, this.providerConfig.displayName);
+            await this.ensureRequestCredential(effectiveProviderKey);
 
             // API Key 确认后开始计时，避免用户输入/授权时间计入实时延迟。
             // 注意：该时间点是 provider 请求处理起点，不是严格的网络请求发出时刻；

@@ -39,6 +39,7 @@
     "command.xfyun.configWizard": "XunFei Astron 配置向导",
     "command.longcat.setApiKey": "设置 LongCat API 密钥",
     "command.codex.configWizard": "Codex CLI 配置向导（CLI 认证）",
+    "command.devin.configWizard": "管理 Devin 登录和模型",
     "command.grok.configWizard": "Grok Build 配置向导（CLI 认证）",
     "command.opencode.setApiKey": "设置 OpenCode API 密钥",
     "command.hyper.setApiKey": "设置 Charm Hyper API 密钥",
