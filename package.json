@@ -26,6 +26,7 @@
         "ant-ling",
         "stepfun",
         "LongCat",
+        "OrcaRouter",
         "OpenAI Compatible",
         "Anthropic Compatible",
         "智谱AI",
@@ -257,6 +258,11 @@
             {
                 "command": "gcmp.longcat.setApiKey",
                 "title": "%command.longcat.setApiKey%",
+                "category": "GCMP"
+            },
+            {
+                "command": "gcmp.orcarouter.setApiKey",
+                "title": "%command.orcarouter.setApiKey%",
                 "category": "GCMP"
             },
             {
@@ -782,6 +788,11 @@
                 "vendor": "gcmp.longcat",
                 "displayName": "GCMP · LongCat",
                 "managementCommand": "gcmp.longcat.setApiKey"
+            },
+            {
+                "vendor": "gcmp.orcarouter",
+                "displayName": "GCMP · OrcaRouter",
+                "managementCommand": "gcmp.orcarouter.setApiKey"
             },
             {
                 "vendor": "gcmp.opencode",

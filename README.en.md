@@ -93,7 +93,7 @@ GCMP is implementing Copilot Harness compatibility. Until that work is complete,
 
 ## 🤖 Built-in AI Model Providers
 
-> This extension only includes first-tier providers with self-developed models (e.g., major cloud vendors with model R&D capabilities). For third-party model access, use the Compatible Provider and select the corresponding API protocol.
+> This extension primarily includes first-tier providers with self-developed models (e.g., major cloud vendors with model R&D capabilities). For third-party model access, use the Compatible Provider and select the corresponding API protocol.
 
 ### [**ZhipuAI**](https://bigmodel.cn/)
 
@@ -494,7 +494,7 @@ GCMP provides a **Compatible Provider** for OpenAI Chat Completions / Responses,
 
 ### Built-in Known Provider IDs and Display Names
 
-> Aggregation/relay providers may receive built-in special adaptations and are not listed as standalone providers.<br/>
+> Aggregation/relay providers may receive built-in special adaptations and are generally not listed as standalone providers.<br/>
 > If you need built-in or special adaptation support, please submit an Issue with relevant information.<br/>
 > Known providers support synchronized `proxy`, `customHeader`, and `retry` overrides through `gcmp.providerOverrides.{providerId}`. Use `gcmp.machineOverrides.{providerId}` for machine-specific proxies.
 
@@ -502,6 +502,7 @@ GCMP provides a **Compatible Provider** for OpenAI Chat Completions / Responses,
 | --------------- | ------------------------------------------------------------- | ----------- | --------------- |
 | **aiping**      | [**AI Ping**](https://aiping.cn/#?invitation_code=UV5BVMCVJF) |             | Account balance |
 | **aihubmix**    | [**AIHubMix**](https://aihubmix.com/?aff=xb8N)                | 10% off     | API Key balance |
+| **orcarouter**  | [**OrcaRouter**](https://www.orcarouter.ai/console)           | [Presets](src/providers/config/orcarouter.json) | Spendable / Wallet |
 | **openrouter**  | [**OpenRouter**](https://openrouter.ai/)                      |             | Account balance |
 | **siliconflow** | [**SiliconFlow**](https://cloud.siliconflow.cn/i/tQkcsZbJ)    |             | Account balance |
 
