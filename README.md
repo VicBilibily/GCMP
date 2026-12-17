@@ -507,6 +507,7 @@ GCMP 提供 **Compatible Provider**，支持 OpenAI Chat Completions / Responses
 | --------------- | ------------------------------------------------------------- | --------------- | ------------ |
 | **aiping**      | [**AI Ping**](https://aiping.cn/#?invitation_code=UV5BVMCVJF) |                 | 用户账户余额 |
 | **aihubmix**    | [**AIHubMix**](https://aihubmix.com/?aff=xb8N)                | 可立享 10% 优惠 | ApiKey余额   |
+| **nodecode**    | [**Nodecode**](https://nodecode.ai/cyber)                     | Cyber v1        |              |
 | **openrouter**  | [**OpenRouter**](https://openrouter.ai/)                      |                 | 用户账户余额 |
 | **siliconflow** | [**硅基流动**](https://cloud.siliconflow.cn/i/tQkcsZbJ)       |                 | 用户账户余额 |
 
