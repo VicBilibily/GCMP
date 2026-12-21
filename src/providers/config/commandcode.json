@@ -512,18 +512,6 @@
             "tokenPricing": [1.25, 4.25, 0.15]
         },
         {
-            "id": "muse-spark-1.2-contributor",
-            "name": "Muse Spark 1.2 Contributor (CmdC)",
-            "model": "meta/muse-spark-1.2-contributor",
-            "tooltip": "CommandCode GOAT Plan - Muse Spark 1.2 Contributor。",
-            "sdkMode": "openai-sse",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [0.1, 0.2, 0.002]
-        },
-        {
             "id": "muse-spark-1.3",
             "name": "Muse Spark 1.3 (CmdC)",
             "model": "meta/muse-spark-1.3",
@@ -534,18 +522,6 @@
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [1.25, 4.25, 0.15]
-        },
-        {
-            "id": "muse-spark-1.3-contributor",
-            "name": "Muse Spark 1.3 Contributor (CmdC)",
-            "model": "meta/muse-spark-1.3-contributor",
-            "tooltip": "CommandCode GOAT Plan - Muse Spark 1.3 Contributor。",
-            "sdkMode": "openai-sse",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [0.1, 0.2, 0.002]
         },
         {
             "id": "muse-spark-open",
@@ -860,6 +836,34 @@
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true }
+        },
+        {
+            "id": "mistral-5-nano",
+            "name": "Mistral-5-Nano (CmdC)",
+            "model": "mistral/mistral-5-nano",
+            "tooltip": "CommandCode GOAT Plan — Mistral-5-Nano。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "low"],
+            "reasoningDefault": "high",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.105, 0.3, 0.0125]
+        },
+        {
+            "id": "mistral-5-flash",
+            "name": "Mistral-5-Flash (CmdC)",
+            "model": "mistral/mistral-5-flash",
+            "tooltip": "CommandCode GOAT Plan — Mistral-5-Flash。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "low"],
+            "reasoningDefault": "high",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.21, 0.6, 0.025]
         }
     ]
 }

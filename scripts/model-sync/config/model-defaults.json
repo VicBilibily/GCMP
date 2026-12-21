@@ -69,6 +69,10 @@
         "deepseek-v4.1-flash-1017": {
             "variantOf": "deepseek-v4.1-flash",
             "name": "DeepSeek-V4.1-Flash-1017"
+        },
+        "deepseek-v4.1-flash-1214": {
+            "variantOf": "deepseek-v4.1-flash",
+            "name": "DeepSeek-V4.1-Flash-1214"
         }
     },
     "google": {
@@ -568,6 +572,16 @@
             "name": "Mistral-Large-4",
             "template": ["1m", "vision"],
             "extraBody": { "reasoning_effort": "high" }
+        },
+        "mistral-5-flash": {
+            "name": "Mistral-5-Flash",
+            "template": ["1m", "vision", "high-max-low"],
+            "reasoningDefault": "high"
+        },
+        "mistral-5-nano": {
+            "name": "Mistral-5-Nano",
+            "template": ["1m", "vision", "high-max-low"],
+            "reasoningDefault": "high"
         }
     },
     // Amazon Ergo-1.0：开源权重 agentic 编码模型（2026-12-01 上架），1048576 上下文按 1M 档惯例取 936000+64000，纯文本输入

@@ -1,0 +1,16 @@
+{
+    "models": [
+        {
+            "id": "LongCat-2.6-Flash-Preview",
+            "name": "LongCat-2.6-Flash-Preview",
+            "tooltip": "LongCat-2.6-Flash-Preview 模型由美团LongCat团队推出，兼顾旗舰级性能与 Flash 级速度，支持多模态输入。仅在线保留，可能随时失效。",
+            "sdkMode": "anthropic",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "thinking": ["enabled", "disabled"],
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [0.3, 1.2, 0.006], "RMB": [2, 8, 0.04] }
+        }
+    ]
+}

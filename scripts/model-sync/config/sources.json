@@ -12,6 +12,7 @@
         "models": {
             "deepseek-v4.1-flash-1017": { "ref": "deepseek/deepseek-v4.1-flash-1017" },
             "deepseek-v4.1-flash-1017-economy": { "ref": "deepseek/deepseek-v4.1-flash-1017" },
+            "deepseek-v4.1-flash-1214": { "ref": "deepseek/deepseek-v4.1-flash-1214" },
             "glm-5.3": {
                 // 远端误报 vision:true（智谱官方及其余来源均为 false），钉住待上游修正后移除
                 "overrides": {
@@ -28,7 +29,14 @@
             "kimi-k3.1-pro": { "ref": "moonshotai/kimi-k3.1-pro" },
             "kimi-k3.1-pro-economy": { "ref": "moonshotai/kimi-k3.1-pro" },
             "ergo-1.0": { "ref": "amazon/ergo-1.0" },
-            "muse-spark-open": { "ref": "meta/muse-spark-open" }
+            "muse-spark-open": { "ref": "meta/muse-spark-open" },
+            "gpt-oss-120b": {
+                "overrides": {
+                    "reasoningEffort": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+                    "reasoningDefault": "medium"
+                }
+            },
+            "gemma-4-26b-a4b-it": { "overrides": { "reasoningEffort": ["low", "medium", "high"] } }
         },
         "sunsetVendor": "Hyper"
     },
@@ -81,6 +89,11 @@
         "models": {
             // Go 模型清单适配器只读取 ID，定价按官方 Go 模型页
             "glm-5.4": { "ref": "zhipu/glm-5.4", "overrides": { "tokenPricing": [1.4, 4.4, 0.26] } },
+            // OpenCode 临时 fast 变体（非智谱官方模型，canonical 为 GLM-5.3），价目为原版 2×
+            "glm-5.3-fast": {
+                "ref": "zhipu/glm-5.3",
+                "overrides": { "tokenPricing": [2.8, 8.8, 0.52] }
+            },
             "minimax-m4": {
                 "ref": "minimax/minimax-m4",
                 // M4 推荐 Chat Completions，与 M3 的 Anthropic 端点分开
@@ -101,6 +114,11 @@
                 "removeFields": ["thinking"]
             },
             "kimi-k3.1-pro": { "ref": "moonshotai/kimi-k3.1-pro" },
+            // OpenCode 临时 fast 变体（非 Moonshot 官方模型，canonical 为 Kimi-K3.1-Pro；官方高速版名为 kimi-k3.1-pro-highspeed），价目为原版 2×
+            "kimi-k3.1-pro-fast": {
+                "ref": "moonshotai/kimi-k3.1-pro",
+                "overrides": { "tokenPricing": [4, 20, 0.4, 4] }
+            },
             "longcat-2.5": {
                 "ref": "meituan/longcat-2.5",
                 // 远端清单无定价，按 OpenCode Go 官网价目表（Cached Write 为 —）
@@ -115,6 +133,12 @@
                     "baseUrl": "https://opencode.ai/inference/go/openai/v1",
                     "sdkMode": "openai-sse"
                 }
+            },
+            // 远端清单无定价：按 OpenCode Go 官网价目（美元/百万 token）；该路由工作日高峰 2× 与同系列一致
+            "deepseek-v4.1-flash-fast": { "ref": "deepseek/deepseek-v4.1-flash-1214" },
+            "muse-ember-1.1": {
+                "ref": "meta/muse-ember-1.1",
+                "overrides": { "tokenPricing": [0.07, 0.35, 0.002] }
             }
         }
     },
@@ -194,6 +218,8 @@
             "moonshotai/Kimi-K3.1-Pro": { "ref": "moonshotai/kimi-k3.1-pro", "localId": "kimi-k3.1-pro" },
             "ornith/ornith-1.5-122b": { "localId": "ornith-1.5-122b" },
             "mistral/mistral-large-4": { "localId": "mistral-large-4" },
+            "mistral/mistral-5-flash": { "localId": "mistral-5-flash" },
+            "mistral/mistral-5-nano": { "localId": "mistral-5-nano" },
             "amazon/ergo-1.0": { "localId": "ergo-1.0" },
             // 远端清单不含价格与能力，价格按 commandcode 模型页（美元/百万 token）
             "deepseek/deepseek-v4.1-flash-ultrafast": {
