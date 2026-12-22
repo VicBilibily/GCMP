@@ -148,8 +148,6 @@
         "target": "src/providers/config/commandcode.json",
         "nameSuffix": "(CmdC)",
         "tooltipPrefix": "CommandCode GOAT Plan",
-        // 官网标注限免，按免费模型不入预置规则排除
-        "excludedModelIds": ["subquadratic/subq-savant-1.4"],
         "excludedModelIdPrefixes": [
             // 默认过滤，除非在 models 中手动登记包含
             "claude-",
@@ -160,6 +158,7 @@
             "Qwen/Qwen3.7-",
             "Qwen/Qwen3.6-",
             "meta/muse-spark-1.1$", // 无对应默认源
+            "subquadratic/subq-savant-", // 限免不入预置
             "sakana/", // 小众作者暂不接入
             "inclusionai/", // ling-3.0-flash-sante 为医疗调优模型
             "Qwen/Qwen3.8-Omni" // 全模态模型，暂未完整支持接入
