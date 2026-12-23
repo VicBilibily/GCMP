@@ -20,7 +20,9 @@ const SUPPORTED_QUOTA_SLOTS = new Set([
     'clinepass',
     'opencode',
     'commandcode',
-    'stepfun'
+    'stepfun',
+    'volcengine',
+    'volcengine-agent'
 ]);
 
 // ============= 槽位能力判定 =============
@@ -47,7 +49,9 @@ export function getQuotaMetricType(slot: string): QuotaQueryResult['metricType']
 
 /** 面板初始展示类型：双指标槽位在查询前标记为 both，成功后再由结果收敛 */
 export function getQuotaMetricDisplayType(slot: string): QuotaMetricDisplayType {
-    return slot === 'stepfun' ? 'both' : getQuotaMetricType(slot);
+    return slot === 'stepfun' || slot === 'volcengine' || slot === 'volcengine-agent' ?
+            'both'
+        :   getQuotaMetricType(slot);
 }
 
 export function resolveQuotaSite(slot: string, site: string | undefined): string | undefined {

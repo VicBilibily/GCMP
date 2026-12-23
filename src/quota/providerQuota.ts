@@ -60,6 +60,11 @@ export async function queryProviderQuota(
             const { queryStepFunQuota } = await import('./providers/stepfun');
             return await queryStepFunQuota(apiKey, lastUpdated);
         }
+        case 'volcengine':
+        case 'volcengine-agent': {
+            const { queryVolcengineQuota } = await import('./providers/volcengine');
+            return await queryVolcengineQuota(lastUpdated);
+        }
         default:
             if (BalanceQueryManager.hasHandler(slot) || BalanceQueryManager.hasCustomUsageEntries(slot)) {
                 const { queryCompatibleProviderQuota } = await import('./providers/compatible');

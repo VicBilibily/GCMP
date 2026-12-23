@@ -134,6 +134,7 @@ GCMP is implementing Copilot Harness compatibility. Until that work is complete,
 
 - **Model list**: See [config/volcengine.json](src/providers/config/volcengine.json) ([Coding Plan](https://www.volcengine.com/activity/codingplan) / [Agent Plan](https://www.volcengine.com/activity/agentplan) / Doubao series / PayGo).
 - **Key configuration**: Supports separate [Coding Plan API Key](https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey) and [Agent Plan API Key](https://console.volcengine.com/ark/region:ark+cn-beijing/openManagement?LLM=%7B%7D&advancedActiveKey=agentPlan). Setup wizard guides you through plan type selection.
+- **Usage & balance**: Shows Agent Plan AFP remaining quota (5-hour / weekly / monthly), reset times and account balance in the status bar, the API Key manager panel and request history. Quota queries use a separate Access Key (IAM access key with read-only `ArkReadOnlyAccess` and `BillingCenterReadOnlyAccess` permissions), configured via the `GCMP: Set Volcengine Quota Access Key` command and stored separately from the inference API key.
 
 ### [**Tencent Cloud**](https://cloud.tencent.com/product/hunyuan)
 

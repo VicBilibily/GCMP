@@ -68,7 +68,21 @@ export class VolcengineProvider extends GenericModelProvider implements Language
             provider._onDidChangeLanguageModelChatInformation.fire();
         });
 
-        const disposables = [providerDisposable, setApiKeyCommand, setAgentPlanApiKeyCommand, configWizardCommand];
+        // 配额查询用 Access Key（IAM 访问密钥，独立于推理 API Key）
+        const setQuotaAccessKeyCommand = vscode.commands.registerCommand(
+            `gcmp.${providerKey}.setQuotaAccessKey`,
+            async () => {
+                await VolcengineWizard.setQuotaAccessKey();
+            }
+        );
+
+        const disposables = [
+            providerDisposable,
+            setApiKeyCommand,
+            setAgentPlanApiKeyCommand,
+            configWizardCommand,
+            setQuotaAccessKeyCommand
+        ];
         disposables.forEach(d => context.subscriptions.push(d));
         return { provider, disposables };
     }

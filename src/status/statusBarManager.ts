@@ -19,6 +19,7 @@ import {
     createMoonshotStatusBar,
     createOpenCodeStatusBar,
     createStepFunStatusBar,
+    createVolcengineStatusBar,
     createZhipuStatusBar
 } from './quotaStatusBarRegistry';
 
@@ -67,6 +68,8 @@ export class StatusBarManager {
     static commandcode: IStatusBar | undefined;
     /** StepFun Step Plan 用量查询状态栏 */
     static stepfun: IStatusBar | undefined;
+    /** Volcengine 火山方舟 Agent Plan 用量查询状态栏 */
+    static volcengine: IStatusBar | undefined;
     /** Compatible 提供商状态栏 */
     static compatible: ICompatibleStatusBar | undefined;
     /** Token 用量统计状态栏 */
@@ -138,6 +141,10 @@ export class StatusBarManager {
         const stepfunStatusBar = createStepFunStatusBar();
         this.registerStatusBar('stepfun', stepfunStatusBar);
 
+        // 创建并注册 Volcengine Agent Plan 状态栏
+        const volcengineStatusBar = createVolcengineStatusBar();
+        this.registerStatusBar('volcengine', volcengineStatusBar);
+
         // 创建并注册 Compatible 提供商状态栏
         const compatibleStatusBar = new CompatibleStatusBar();
         this.registerStatusBar('compatible', compatibleStatusBar);
@@ -193,6 +200,9 @@ export class StatusBarManager {
                 break;
             case 'stepfun':
                 this.stepfun = statusBar;
+                break;
+            case 'volcengine':
+                this.volcengine = statusBar;
                 break;
             case 'compatible':
                 this.compatible = statusBar as ICompatibleStatusBar;
@@ -350,6 +360,7 @@ export class StatusBarManager {
         this.clinepass = undefined;
         this.commandcode = undefined;
         this.stepfun = undefined;
+        this.volcengine = undefined;
         this.compatible = undefined;
         this.tokenUsage = undefined;
     }

@@ -69,7 +69,7 @@ export interface ProviderQuotaStatusBarOptions<TRaw> {
 }
 
 export class ProviderQuotaStatusBar<TRaw> extends ProviderStatusBarItem<TRaw> {
-    private readonly adapter: QuotaStatusAdapter<TRaw>;
+    protected readonly adapter: QuotaStatusAdapter<TRaw>;
     private readonly titleText: () => string;
     private readonly titleOf?: (data: TRaw) => string | undefined;
     private readonly lastUpdatedOf?: (data: TRaw) => string | undefined;

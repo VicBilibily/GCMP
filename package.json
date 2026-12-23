@@ -130,6 +130,11 @@
                 "category": "GCMP"
             },
             {
+                "command": "gcmp.volcengine.setQuotaAccessKey",
+                "title": "%command.volcengine.setQuotaAccessKey%",
+                "category": "GCMP"
+            },
+            {
                 "command": "gcmp.dashscope.setApiKey",
                 "title": "%command.dashscope.setApiKey%",
                 "category": "GCMP"
