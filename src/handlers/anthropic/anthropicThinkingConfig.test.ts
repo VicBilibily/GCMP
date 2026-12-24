@@ -346,6 +346,17 @@ describe('applyAnthropicThinkingConfiguration', () => {
         assert.deepEqual(params.output_config, { effort: 'max' });
     });
 
+    it('effort-only 原样透传 xhigh，未配置 thinking 时不注入开关', () => {
+        const params = applyConfig(
+            {},
+            { reasoningEffort: 'xhigh' },
+            { reasoningEffort: ['low', 'xhigh', 'max'], thinkingFormat: 'effort-only' }
+        );
+
+        assert.deepEqual(params.output_config, { effort: 'xhigh' });
+        assert.equal(params.thinking, undefined);
+    });
+
     it('effort-only 原样透传 xhigh，保留显式 thinking 和结构化输出配置', () => {
         const thinking = { type: 'enabled', budget_tokens: 4096, display: 'summarized' } as const;
         const format: Anthropic.Messages.JSONOutputFormat = { type: 'json_schema', schema: { type: 'object' } };

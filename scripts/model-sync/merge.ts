@@ -346,6 +346,8 @@ export function planUpdate(
     defaults: ModelDefaultsFile
 ): ModelPlanEntry[] {
     const policyEntry = resolvePolicyEntry(policy, remote.id);
+    const ref = policyEntry?.ref ?? (remote.id.includes('/') ? remote.id : undefined);
+    const authorDefaults = ref ? resolveRef(defaults, ref) : undefined;
     const target: ProviderModelEntry = { ...local };
     const ops: FieldOp[] = [];
     const changes: FieldChange[] = [];
@@ -389,11 +391,17 @@ export function planUpdate(
         }
     }
 
-    applyWindowClamp(sourceId, remote, local, target, ops, changes, plan);
+    applyWindowClamp(
+        sourceId,
+        resolveContextWindow(remote.contextWindow, authorDefaults),
+        local,
+        target,
+        ops,
+        changes,
+        plan
+    );
 
     // 默认源声明的模型固有字段收口到声明值（未声明的字段不触碰，人工覆盖仍优先）
-    const ref = policyEntry?.ref ?? (remote.id.includes('/') ? remote.id : undefined);
-    const authorDefaults = ref ? resolveRef(defaults, ref) : undefined;
     if (authorDefaults) {
         for (const field of [
             'sdkMode',
@@ -462,8 +470,7 @@ export function planAdd(
     }
 
     const problems: string[] = [];
-    // 1M 及以上窗口限定到 1M，256K~300K 及以下限定输出 32K
-    const window = remote.contextWindow === undefined ? undefined : Math.min(remote.contextWindow, 1000000);
+    const window = resolveContextWindow(remote.contextWindow, authorDefaults);
     const sanctionedOutput = ruleOutputForWindow(remote.contextWindow);
     let contextSize = authorDefaults.contextSize ? [...authorDefaults.contextSize] : undefined;
     let maxInput = authorDefaults.maxInputTokens;
@@ -592,20 +599,27 @@ export function planAdd(
     return { action: 'add', remoteId: remote.id, localId, target, changes: [] };
 }
 
+/** 显式作者档位可放开默认 1M 上限，但不能超过远端声明的窗口。 */
+function resolveContextWindow(
+    window: number | undefined,
+    defaults: AuthorModelDefaults | undefined
+): number | undefined {
+    return window === undefined ? undefined : Math.min(window, Math.max(1000000, ...(defaults?.contextSize ?? [])));
+}
+
 /** 远端窗口收紧已有模型的档位与输入预算。 */
 function applyWindowClamp(
     sourceId: string,
-    remote: RemoteModelMetadata,
+    window: number | undefined,
     local: ProviderModelEntry,
     target: ProviderModelEntry,
     ops: FieldOp[],
     changes: FieldChange[],
     plan: SourcePlan
 ): void {
-    if (remote.contextWindow === undefined) {
+    if (window === undefined) {
         return;
     }
-    const window = Math.min(remote.contextWindow, 1000000);
     let effectiveWindow = window;
     if (Array.isArray(local.contextSize)) {
         const filtered = local.contextSize.filter(tier => tier <= window);

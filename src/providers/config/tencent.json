@@ -21,8 +21,8 @@
         },
         {
             "id": "hy4-flash-token-plan",
-            "name": "Hy4-Flash (TokenPlan)",
-            "tooltip": "腾讯云 Token Plan 专属接入点中的 Hy4-Flash。224B（64B Engram）/12B 激活，支持多模态与 1M 上下文，性价比高、解码速度超 150 tps。",
+            "name": "Hy4.1-Flash (TokenPlan)",
+            "tooltip": "腾讯云 Token Plan 专属接入点中的 Hy4.1-Flash。由 Hy4-Flash 静默升级，API 模型 ID 仍为 hy4-flash，增强日常办公、前端编程与电脑操作能力。",
             "provider": "tencent-token",
             "sdkMode": "anthropic",
             "baseUrl": "https://tokenhub.tencentmaas.com/plan/anthropic",
@@ -266,8 +266,8 @@
         },
         {
             "id": "hy4-flash-tokenhub",
-            "name": "Hy4-Flash (TokenHub)",
-            "tooltip": "腾讯云 TokenHub 按量付费中的 Hy4-Flash，支持深度思考、Function Calling 与图片理解。",
+            "name": "Hy4.1-Flash (TokenHub)",
+            "tooltip": "腾讯云 TokenHub 按量付费中的 Hy4.1-Flash。由 Hy4-Flash 静默升级，API 模型 ID 仍为 hy4-flash，增强日常办公、前端编程与电脑操作能力，支持深度思考、Function Calling 与图片理解。",
             "provider": "tencent-tokenhub",
             "sdkMode": "anthropic",
             "baseUrl": "https://tokenhub.tencentmaas.com",
@@ -686,8 +686,8 @@
         },
         {
             "id": "hy4-flash-token-enterprise",
-            "name": "Hy4-Flash (Token Plan Enterprise)",
-            "tooltip": "腾讯云 Token Plan 企业版中的 Hy4-Flash，适合编程辅助、Agent 工作流与文档图表理解等高频任务。",
+            "name": "Hy4.1-Flash (Token Plan Enterprise)",
+            "tooltip": "腾讯云 Token Plan 企业版中的 Hy4.1-Flash。由 Hy4-Flash 静默升级，API 模型 ID 仍为 hy4-flash，增强日常办公、前端编程与电脑操作能力，适合高频生产力与 Agent 工作流。",
             "provider": "tencent-token-enterprise",
             "sdkMode": "anthropic",
             "baseUrl": "https://tokenhub.tencentmaas.com/plan/anthropic",

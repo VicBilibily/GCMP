@@ -13,6 +13,13 @@
             "deepseek-v4.1-flash-1017": { "ref": "deepseek/deepseek-v4.1-flash-1017" },
             "deepseek-v4.1-flash-1017-economy": { "ref": "deepseek/deepseek-v4.1-flash-1017" },
             "deepseek-v4.1-flash-1214": { "ref": "deepseek/deepseek-v4.1-flash-1214" },
+            "deepseek-v4.1-flash-1214-economy": {
+                "ref": "deepseek/deepseek-v4.1-flash-1214",
+                "overrides": {
+                    "name": "DeepSeek-V4.1-Flash-1214-Economy (Hyper)",
+                    "tooltip": "Charm Hyper — DeepSeek-V4.1-Flash-1214-Economy。"
+                }
+            },
             "glm-5.3": {
                 // 远端误报 vision:true（智谱官方及其余来源均为 false），钉住待上游修正后移除
                 "overrides": {
@@ -21,6 +28,14 @@
             },
             "glm-5.3-flash-economy": { "ref": "zhipu/glm-5.3-flash" },
             "glm-5.4": { "ref": "zhipu/glm-5.4" },
+            "glm-5.4-economy": {
+                "ref": "zhipu/glm-5.4",
+                "overrides": {
+                    "name": "GLM-5.4-Economy (Hyper)",
+                    "tooltip": "Charm Hyper — GLM-5.4-Economy。",
+                    "reasoningDefault": "high"
+                }
+            },
             "qwen4-35b-a3b": {
                 "ref": "qwen/qwen4-35b-a3b",
                 "overrides": { "thinkingFormat": "effort-none" }
@@ -78,6 +93,11 @@
                 }
             },
             {
+                // SubQ Savant 在 Go 仅提供 Responses API，价格取 Go 模型清单
+                "idPrefix": "subq-savant-",
+                "overrides": { "sdkMode": "openai-responses" }
+            },
+            {
                 // Gemini 4 系走 Google 兼容端点，原生 streamGenerateContent + thinkingConfig 透传思考档位
                 "idPrefix": "gemini-",
                 "overrides": {
@@ -114,6 +134,15 @@
                 "removeFields": ["thinking"]
             },
             "kimi-k3.1-pro": { "ref": "moonshotai/kimi-k3.1-pro" },
+            "kimi-k3.2-flash": {
+                "ref": "moonshotai/kimi-k3.2-flash",
+                // Go 端点仅开放 low/high/max，默认 high，与原厂档位不同
+                "overrides": {
+                    "reasoningEffort": ["high", "max", "low"],
+                    "reasoningDefault": "high",
+                    "tokenPricing": [0.3, 1.2, 0.006, 0.3]
+                }
+            },
             // OpenCode 临时 fast 变体（非 Moonshot 官方模型，canonical 为 Kimi-K3.1-Pro；官方高速版名为 kimi-k3.1-pro-highspeed），价目为原版 2×
             "kimi-k3.1-pro-fast": {
                 "ref": "moonshotai/kimi-k3.1-pro",
@@ -136,6 +165,8 @@
             },
             // 远端清单无定价：按 OpenCode Go 官网价目（美元/百万 token）；该路由工作日高峰 2× 与同系列一致
             "deepseek-v4.1-flash-fast": { "ref": "deepseek/deepseek-v4.1-flash-1214" },
+            "subq-savant-1.4": { "ref": "subquadratic/subq-savant-1.4" },
+            "subq-savant-1.5": { "ref": "subquadratic/subq-savant-1.5" },
             "muse-ember-1.1": {
                 "ref": "meta/muse-ember-1.1",
                 "overrides": { "tokenPricing": [0.07, 0.35, 0.002] }
@@ -225,6 +256,7 @@
                 "ref": "deepseek/deepseek-v4.1-flash",
                 "localId": "deepseek-v4.1-flash-ultrafast"
             },
+            "tencent/hy4.1-flash": { "localId": "hy4.1-flash" },
             "Qwen/Qwen4-Max": { "ref": "qwen/qwen4-max", "localId": "qwen-4-max" },
             "meta/muse-ember": { "localId": "muse-ember" },
             "meta/muse-ember-1.1": { "localId": "muse-ember-1.1" }

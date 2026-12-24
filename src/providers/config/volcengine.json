@@ -20,6 +20,21 @@
             "tokenPricing": { "RMB": [6, 30, 1.2] }
         },
         {
+            "id": "ark-code-coze-2.2-turbo",
+            "name": "Coze-2.2-Turbo (CodingPlan)",
+            "model": "coze-2.2-turbo",
+            "sdkMode": "anthropic",
+            "baseUrl": "https://ark.cn-beijing.volces.com/api/coding",
+            "tooltip": "Coding Plan Code模型。Coze 系列首款模型，面向企业生产场景增强，在 Coding 与 Agent 场景同步提升，支持多模态理解与工具调用。默认开启深度思考(thinking)，支持手动关闭。",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "reasoningDefault": "high",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "RMB": [3, 15, 0.15] }
+        },
+        {
             "id": "ark-code-glm-5.4",
             "name": "GLM-5.4 (CodingPlan)",
             "model": "glm-5.4",
@@ -32,20 +47,6 @@
             "reasoningEffort": ["max", "high", "low"],
             "reasoningDefault": "max",
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [8, 28, 2] }
-        },
-        {
-            "id": "ark-code-glm-5.3",
-            "name": "GLM-5.3 (CodingPlan)",
-            "model": "glm-5.3",
-            "sdkMode": "anthropic",
-            "baseUrl": "https://ark.cn-beijing.volces.com/api/coding",
-            "tooltip": "Coding Plan Code模型。智谱最新旗舰模型，编程与网络安全能力突出，可靠交付生产级代码。支持 1M 上下文窗口，长任务稳定可用。",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "reasoningEffort": ["high", "max", "low"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
             "tokenPricing": { "RMB": [8, 28, 2] }
         },
         {
@@ -62,20 +63,6 @@
             "reasoningDefault": "max",
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": { "RMB": [0.8, 2.8, 0.23] }
-        },
-        {
-            "id": "ark-code-deepseek-v4-flash",
-            "name": "DeepSeek-V4-Flash (CodingPlan)",
-            "model": "deepseek-v4-flash",
-            "sdkMode": "anthropic",
-            "baseUrl": "https://ark.cn-beijing.volces.com/api/coding",
-            "tooltip": "Coding Plan Code模型。DeepSeek-V4-Flash，能够提供更加快捷、经济的 API 服务。默认开启深度思考(thinking)，支持手动关闭。",
-            "reasoningEffort": ["high", "max", "low", "none"],
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [3, 9, 0.1] }
         },
         {
             "id": "ark-code-deepseek-v4-pro",
@@ -109,6 +96,23 @@
             }
         },
         {
+            "id": "ark-code-deepseek-v4.1-flash-1214",
+            "name": "DeepSeek-V4.1-Flash-1214 (CodingPlan)",
+            "model": "deepseek-v4.1-flash-1214",
+            "sdkMode": "anthropic",
+            "baseUrl": "https://ark.cn-beijing.volces.com/api/coding",
+            "tooltip": "Coding Plan Code模型。DeepSeek-V4.1-Flash 的 1214 迭代版本，重点增强 Agent 能力，支持多模态理解与工具调用。默认开启深度思考(thinking)，支持手动关闭。",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": {
+                "pricing": { "RMB": [1, 4, 0.02] },
+                "tiers": [{ "cron": "* 9-11,14-17 * * 1-5", "pricing": 2 }]
+            }
+        },
+        {
             "id": "ark-code-deepseek-v4.1-flash-economy",
             "name": "DeepSeek-V4.1-Flash-Economy (CodingPlan)",
             "model": "deepseek-v4.1-flash-economy",
@@ -126,18 +130,20 @@
             }
         },
         {
-            "id": "ark-code-kimi-k2.8-preview",
-            "name": "Kimi-K2.8-Preview (CodingPlan)",
-            "model": "kimi-k2.8-preview",
+            "id": "ark-code-kimi-k3.2-flash",
+            "name": "Kimi-K3.2-Flash (CodingPlan)",
+            "model": "kimi-k3.2-flash",
             "sdkMode": "anthropic",
             "baseUrl": "https://ark.cn-beijing.volces.com/api/coding",
-            "tooltip": "Coding Plan Code模型。Kimi 面向编码与 Agent 场景的新模型，综合性能接近 Kimi-K3，编码与 Agent 能力全面提升，思考效率进一步优化，擅长代码补全、日常开发与复杂任务执行。",
+            "tooltip": "Coding Plan Code模型。Kimi 新一代轻量高速模型，支持 1M 上下文、图片与视频理解，兼顾响应速度和高性价比。始终开启深度思考，思考模式不支持关闭。",
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "thinkingFormat": "effort-only",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["max", "high", "low"],
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [6.5, 27.0, 1.3] }
+            "tokenPricing": { "RMB": [2, 8, 0.04] }
         },
         {
             "id": "ark-code-kimi-k3.1-pro",
@@ -170,6 +176,22 @@
             "tokenPricing": { "RMB": [6, 30, 1.2] }
         },
         {
+            "id": "ark-plan-coze-2.2-turbo",
+            "name": "Coze-2.2-Turbo (AgentPlan)",
+            "model": "coze-2.2-turbo",
+            "provider": "volcengine-agent",
+            "sdkMode": "anthropic",
+            "baseUrl": "https://ark.cn-beijing.volces.com/api/plan",
+            "tooltip": "Agent Plan 模型。Coze 系列首款模型，面向企业生产场景增强，在 Coding 与 Agent 场景同步提升，支持多模态理解与工具调用。默认开启深度思考(thinking)，支持手动关闭。",
+            "reasoningEffort": ["high", "max", "low", "none"],
+            "reasoningDefault": "high",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "RMB": [3, 15, 0.15] }
+        },
+        {
             "id": "ark-plan-glm-5.4",
             "name": "GLM-5.4 (AgentPlan)",
             "model": "glm-5.4",
@@ -183,21 +205,6 @@
             "reasoningEffort": ["max", "high", "low"],
             "reasoningDefault": "max",
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [8, 28, 2] }
-        },
-        {
-            "id": "ark-plan-glm-5.3",
-            "name": "GLM-5.3 (AgentPlan)",
-            "model": "glm-5.3",
-            "provider": "volcengine-agent",
-            "sdkMode": "anthropic",
-            "baseUrl": "https://ark.cn-beijing.volces.com/api/plan",
-            "tooltip": "Agent Plan 模型。智谱最新旗舰模型，编程与网络安全能力突出，可靠交付生产级代码。支持 1M 上下文窗口，长任务稳定可用。",
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "reasoningEffort": ["high", "max", "low"],
-            "capabilities": { "toolCalling": true, "imageInput": false },
             "tokenPricing": { "RMB": [8, 28, 2] }
         },
         {
@@ -234,19 +241,21 @@
             "tokenPricing": { "RMB": [5, 20, 0.3] }
         },
         {
-            "id": "ark-plan-kimi-k2.8-preview",
-            "name": "Kimi-K2.8-Preview (AgentPlan)",
-            "model": "kimi-k2.8-preview",
+            "id": "ark-plan-kimi-k3.2-flash",
+            "name": "Kimi-K3.2-Flash (AgentPlan)",
+            "model": "kimi-k3.2-flash",
             "provider": "volcengine-agent",
             "sdkMode": "anthropic",
             "baseUrl": "https://ark.cn-beijing.volces.com/api/plan",
-            "tooltip": "Agent Plan 模型。Kimi 面向编码与 Agent 场景的新模型，综合性能接近 Kimi-K3，编码与 Agent 能力全面提升，思考效率进一步优化，擅长代码补全、日常开发与复杂任务执行。",
+            "tooltip": "Agent Plan 模型。Kimi 新一代轻量高速模型，支持 1M 上下文、图片与视频理解，兼顾响应速度和高性价比。始终开启深度思考，思考模式不支持关闭。",
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "thinkingFormat": "effort-only",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["max", "high", "low"],
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "RMB": [6.5, 27.0, 1.3] }
+            "tokenPricing": { "RMB": [2, 8, 0.04] }
         },
         {
             "id": "ark-plan-kimi-k3.1-pro",
@@ -270,7 +279,7 @@
             "provider": "volcengine-agent",
             "sdkMode": "anthropic",
             "baseUrl": "https://ark.cn-beijing.volces.com/api/plan",
-            "tooltip": "Agent Plan 模型。DeepSeek 全新架构系列的轻量旗舰模型，多项基准超越 DeepSeek-V4-Pro，原生具备多模态视觉理解能力。默认开启深度思考(thinking)，支持手动关闭。",
+            "tooltip": "Agent Plan 模型。DeepSeek-V4.1-Flash 已更新至 1214 版本，重点增强 Agent 能力，支持多模态理解与工具调用。默认开启深度思考(thinking)，支持手动关闭。",
             "reasoningEffort": ["high", "max", "low", "none"],
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
@@ -288,12 +297,12 @@
             "provider": "volcengine-agent",
             "sdkMode": "anthropic",
             "baseUrl": "https://ark.cn-beijing.volces.com/api/plan",
-            "tooltip": "Agent Plan 模型。DeepSeek-V4.1-Flash-1214，DeepSeek 全新架构系列的轻量旗舰模型，支持代码开发与智能体任务。默认开启深度思考(thinking)，支持手动关闭。",
+            "tooltip": "Agent Plan 模型。DeepSeek-V4.1-Flash 的 1214 迭代版本，重点增强 Agent 能力，支持多模态理解与工具调用。默认开启深度思考(thinking)，支持手动关闭。",
             "reasoningEffort": ["high", "max", "low", "none"],
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "capabilities": { "toolCalling": true, "imageInput": false },
+            "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": {
                 "pricing": { "RMB": [1, 4, 0.02] },
                 "tiers": [{ "cron": "* 9-11,14-17 * * 1-5", "pricing": 2 }]
@@ -316,21 +325,6 @@
                 "pricing": { "RMB": [0.8, 3.2, 0.016] },
                 "tiers": [{ "cron": "* 9-11,14-17 * * 1-5", "pricing": 2 }]
             }
-        },
-        {
-            "id": "ark-plan-deepseek-v4-flash",
-            "name": "DeepSeek-V4-Flash (AgentPlan)",
-            "model": "deepseek-v4-flash",
-            "provider": "volcengine-agent",
-            "sdkMode": "anthropic",
-            "baseUrl": "https://ark.cn-beijing.volces.com/api/plan",
-            "tooltip": "Agent Plan 模型。DeepSeek-V4-Flash，能够提供更加快捷、经济的 API 服务。默认开启深度思考(thinking)，支持手动关闭。",
-            "reasoningEffort": ["high", "max", "low", "none"],
-            "contextSize": [1000000, 512000, 400000, 256000, 192000],
-            "maxInputTokens": 936000,
-            "maxOutputTokens": 64000,
-            "capabilities": { "toolCalling": true, "imageInput": false },
-            "tokenPricing": { "RMB": [3, 9, 0.1] }
         },
         {
             "id": "ark-plan-deepseek-v4-pro",
@@ -390,7 +384,7 @@
         {
             "id": "deepseek-v4.1-flash",
             "name": "DeepSeek-V4.1-Flash",
-            "model": "deepseek-v4-1-flash-261017",
+            "model": "deepseek-v4-1-flash-261214",
             "tooltip": "DeepSeek 全新架构系列中的轻量旗舰模型，在多项基准上超越包括 DeepSeek-V4-Pro 在内的主流旗舰模型，原生具备多模态视觉理解能力。",
             "reasoningEffort": ["high", "max", "low", "none"],
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
@@ -406,7 +400,7 @@
         {
             "id": "deepseek-v4.1-flash-economy",
             "name": "DeepSeek-V4.1-Flash-Economy",
-            "model": "deepseek-v4-1-flash-economy-261017",
+            "model": "deepseek-v4-1-flash-economy-261214",
             "tooltip": "DeepSeek-V4.1-Flash 经济版与标准版采用完全相同的模型权重，能力与效果完全一致，价格更低、回答生成速度略慢，适合注重成本、对生成速度要求不高的场景。支持多模态输入。",
             "reasoningEffort": ["high", "max", "low", "none"],
             "contextSize": [1000000, 512000, 400000, 256000, 192000],

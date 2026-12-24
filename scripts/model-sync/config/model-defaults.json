@@ -1,6 +1,11 @@
 {
     // 模板按引用顺序叠加，优先级：模板 < variantOf 基座 < 条目自身；reasoningDefault 一律内联不进模板
     "$templates": {
+        "4m": {
+            "contextSize": [1000000, 4000000, 2000000, 512000, 400000],
+            "maxInputTokens": 3936000,
+            "maxOutputTokens": 64000
+        },
         "1m": {
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
@@ -229,6 +234,13 @@
         "kimi-k3.1-pro": {
             "name": "Kimi-K3.1-Pro",
             "template": ["1m", "vision", "max-high-low"]
+        },
+        "kimi-k3.2-flash": {
+            "name": "Kimi-K3.2-Flash",
+            "template": ["1m", "vision"],
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "thinkingFormat": "effort-only"
         }
     },
     "meta": {
@@ -517,6 +529,18 @@
             "template": ["256k", "vision", "lmh"]
         }
     },
+    "subquadratic": {
+        "subq-savant-1.4": {
+            "name": "SubQ-Savant-1.4",
+            "template": ["4m", "vision", "high-max-low"],
+            "reasoningDefault": "high",
+            "thinkingFormat": "effort-only"
+        },
+        "subq-savant-1.5": {
+            "variantOf": "subq-savant-1.4",
+            "name": "SubQ-Savant-1.5"
+        }
+    },
     "tencent": {
         "hy3": {
             "name": "Hy3",
@@ -535,6 +559,10 @@
         "hy4-flash": {
             "name": "Hy4-Flash",
             "template": ["1m", "vision", "think"]
+        },
+        "hy4.1-flash": {
+            "variantOf": "hy4-flash",
+            "name": "Hy4.1-Flash"
         }
     },
     "meituan": {

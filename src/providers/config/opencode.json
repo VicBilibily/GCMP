@@ -108,6 +108,22 @@
             }
         },
         {
+            "id": "kimi-k3.2-flash-go",
+            "name": "Kimi-K3.2-Flash (Go)",
+            "model": "kimi-k3.2-flash",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "tooltip": "OpenCode Go 套餐 — Kimi-K3.2-Flash。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "low"],
+            "reasoningDefault": "high",
+            "thinkingFormat": "effort-only",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.3, 1.2, 0.006, 0.3]
+        },
+        {
             "id": "kimi-k3.1-pro-go",
             "name": "Kimi-K3.1-Pro (Go)",
             "model": "kimi-k3.1-pro",
@@ -473,6 +489,38 @@
             "maxOutputTokens": 64000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [0.07, 0.35, 0.002]
+        },
+        {
+            "id": "subq-savant-1.5-go",
+            "name": "SubQ-Savant-1.5 (Go)",
+            "model": "subq-savant-1.5",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "tooltip": "OpenCode Go 套餐 — SubQ-Savant-1.5。支持 4M 上下文。",
+            "sdkMode": "openai-responses",
+            "contextSize": [1000000, 4000000, 2000000, 512000, 400000],
+            "maxInputTokens": 3936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "low"],
+            "reasoningDefault": "high",
+            "thinkingFormat": "effort-only",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.1, 0.5, 0.01]
+        },
+        {
+            "id": "subq-savant-1.4-go",
+            "name": "SubQ-Savant-1.4 (Go)",
+            "model": "subq-savant-1.4",
+            "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+            "tooltip": "OpenCode Go 套餐 — SubQ-Savant-1.4。支持 4M 上下文。",
+            "sdkMode": "openai-responses",
+            "contextSize": [1000000, 4000000, 2000000, 512000, 400000],
+            "maxInputTokens": 3936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["high", "max", "low"],
+            "reasoningDefault": "high",
+            "thinkingFormat": "effort-only",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.1, 0.5, 0.01]
         }
     ]
 }

@@ -25,6 +25,18 @@ const defaults: ModelDefaultsFile = {
     }
 };
 
+const largeContextDefaults: ModelDefaultsFile = {
+    acme: {
+        'large-context': {
+            name: 'Large-Context',
+            contextSize: [1000000, 4000000, 2000000, 512000, 400000, 256000, 192000],
+            maxInputTokens: 3936000,
+            maxOutputTokens: 64000,
+            capabilities: { toolCalling: true, imageInput: true }
+        }
+    }
+};
+
 function makePolicy(overrides: Partial<SourcePolicy> = {}): SourcePolicy {
     return {
         adapter: 'openai-model-list',
@@ -760,6 +772,91 @@ test('新模型 1M+ 窗口按规则使用 64K 输出，不受远端输出上限�
     assert.equal(entry.action, 'add');
     assert.equal(entry.target?.maxOutputTokens, 64000);
     assert.deepEqual(entry.target?.contextSize, [1000000, 512000, 400000, 256000, 192000]);
+});
+
+test('默认 1M、可选 4M 的作者预算用于新增模型，兼容缺少远端窗口的清单', () => {
+    for (const contextWindow of [4194304, undefined]) {
+        const plan = planSource({
+            sourceId: 'test',
+            policy: makePolicy({
+                defaults: { sdkMode: 'openai-sse' },
+                models: { 'large-context': { ref: 'acme/large-context' } }
+            }),
+            remote: [{ id: 'large-context', contextWindow }],
+            config: makeConfig([]),
+            defaults: largeContextDefaults
+        });
+
+        assert.deepEqual(plan.errors, []);
+        assert.equal(plan.entries.length, 1);
+        assert.equal(plan.entries[0].action, 'add');
+        assert.deepEqual(plan.entries[0].target?.contextSize, largeContextDefaults.acme['large-context'].contextSize);
+        assert.equal(plan.entries[0].target?.maxInputTokens, 3936000);
+        assert.equal(plan.entries[0].target?.maxOutputTokens, 64000);
+    }
+});
+
+test('显式 4M 作者预算的已有模型重复同步不降回 1M', () => {
+    const model = { ...largeContextDefaults.acme['large-context'], id: 'large-context', sdkMode: 'openai-sse' };
+    const plan = planSource({
+        sourceId: 'test',
+        policy: makePolicy({ models: { 'large-context': { ref: 'acme/large-context' } } }),
+        remote: [{ id: 'large-context', contextWindow: 4194304 }],
+        config: makeConfig([model]),
+        defaults: largeContextDefaults
+    });
+
+    assert.deepEqual(plan.errors, []);
+    assert.deepEqual(plan.entries, []);
+});
+
+test('显式大窗口仍受远端实际窗口限制', () => {
+    const model = { ...largeContextDefaults.acme['large-context'], id: 'large-context', sdkMode: 'openai-sse' };
+    for (const [contextWindow, expectedWindow] of [
+        [2097152, 2000000],
+        [512000, 512000]
+    ]) {
+        const plan = planSource({
+            sourceId: 'test',
+            policy: makePolicy({ models: { 'large-context': { ref: 'acme/large-context' } } }),
+            remote: [{ id: 'large-context', contextWindow }],
+            config: makeConfig([model]),
+            defaults: largeContextDefaults
+        });
+
+        assert.deepEqual(plan.errors, []);
+        assert.equal(plan.entries.length, 1);
+        const target = plan.entries[0].target;
+        assert.deepEqual(
+            target?.contextSize,
+            model.contextSize?.filter(tier => tier <= expectedWindow)
+        );
+        assert.equal(target?.maxInputTokens, expectedWindow - 64000);
+        assert.equal(target?.maxOutputTokens, 64000);
+    }
+});
+
+test('未声明大窗口的模型仍保持新增和更新的 1M 上限', () => {
+    const policy = makePolicy({
+        defaults: { sdkMode: 'openai-sse' },
+        models: { 'standard-context': { ref: 'moonshotai/kimi-k3' } }
+    });
+    const local = { ...largeContextDefaults.acme['large-context'], id: 'standard-context', sdkMode: 'openai-sse' };
+    for (const models of [[], [local]]) {
+        const plan = planSource({
+            sourceId: 'test',
+            policy,
+            remote: [{ id: 'standard-context', contextWindow: 4194304 }],
+            config: makeConfig(models),
+            defaults
+        });
+
+        assert.deepEqual(plan.errors, []);
+        assert.equal(plan.entries.length, 1);
+        assert.deepEqual(plan.entries[0].target?.contextSize, [1000000, 512000, 400000, 256000, 192000]);
+        assert.equal(plan.entries[0].target?.maxInputTokens, 936000);
+        assert.equal(plan.entries[0].target?.maxOutputTokens, 64000);
+    }
 });
 
 test('新模型中间区间窗口且输出预算超过远端上限时列为待配置', () => {
