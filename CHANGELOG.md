@@ -2,6 +2,26 @@
 
 本文档记录了 GCMP (AI Chat Models) 扩展的最近主要更改。
 
+## [0.29.15] - 2026-12-24
+
+### 新增
+
+- **火山方舟用量与余额查询**：可在状态栏、API Key 管理面板和用量记录中查看个人版 Agent Plan 的 AFP 剩余额度（5 小时 / 每周 / 每月）、重置时间与账户余额。通过 `GCMP: 设置火山方舟配额 Access Key` 命令配置独立的 IAM Access Key，需具备方舟及费用中心只读权限，凭据与推理 API Key 分开存储。 [#476](https://github.com/VicBilibily/GCMP/pull/476)
+
+### 变更
+
+- **模型同步上下文窗口**：同步器支持作者默认源显式放开大窗口，避免新增或重复同步时将其错误收紧至默认上限；未显式声明大窗口的模型保持原有上限，远端已声明的窗口仍作为约束。
+
+---
+
+### Added
+
+- **Volcengine usage and balance queries**: View personal Agent Plan AFP remaining quota (five-hour, weekly, and monthly), reset times, and account balance in the status bar, the API key manager, and request history. Configure a separate IAM Access Key with read-only Ark and Billing permissions through `GCMP: Set Volcengine Quota Access Key`; credentials are stored separately from the inference API key. [#476](https://github.com/VicBilibily/GCMP/pull/476)
+
+### Changed
+
+- **Model sync context windows**: The sync tool now honors larger context windows explicitly declared in author defaults, avoiding unintended reductions to the default cap when adding or repeatedly syncing models. Models without an explicit larger window retain the existing cap, and remote-declared window limits still apply.
+
 ## [0.29.14] - 2026-12-17
 
 ### 新增
