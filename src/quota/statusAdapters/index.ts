@@ -14,4 +14,5 @@ export { clinepassStatusAdapter, type ClinePassStatusData } from './clinepass';
 export { opencodeStatusAdapter, type OpenCodeStatusData } from './opencode';
 export { commandcodeStatusAdapter, type CommandCodeStatusData } from './commandcode';
 export { stepfunStatusAdapter, type StepFunStatusData } from './stepfun';
+export { volcengineStatusAdapter, type VolcengineStatusData } from './volcengine';
 export type { QuotaStatusAdapter } from './types';

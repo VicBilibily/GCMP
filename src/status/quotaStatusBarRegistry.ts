@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { ProviderQuotaStatusBar } from './providerQuotaStatusBar';
 import { t } from '../utils/runtime/l10n';
 import { humanizePlanId } from '../quota/providers/commandcode';
+import { VolcengineQuotaStatusBar } from './volcengineQuotaStatusBar';
 import {
     clinepassStatusAdapter,
     type ClinePassStatusData,
@@ -210,4 +211,8 @@ export function createStepFunStatusBar(): ProviderQuotaStatusBar<StepFunStatusDa
             !data.plan && data.account ? t('StepFun Account Balance', 'StepFun 账户余额') : data.plan?.planName,
         lastUpdatedOf: data => data.lastUpdated
     });
+}
+
+export function createVolcengineStatusBar(): VolcengineQuotaStatusBar {
+    return new VolcengineQuotaStatusBar();
 }

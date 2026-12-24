@@ -134,6 +134,7 @@ GCMP 正在进行 Copilot Harness 模式兼容实现；兼容完成前，如需�
 
 - **模型列表**：详见 [config/volcengine.json](src/providers/config/volcengine.json)（[Coding Plan](https://www.volcengine.com/activity/codingplan) / [Agent Plan](https://www.volcengine.com/activity/agentplan) / 豆包系列 / 按量计费）。
 - **密钥配置**：支持设置 [Coding Plan API Key](https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey) 与 [Agent Plan 专用 API Key](https://console.volcengine.com/ark/region:ark+cn-beijing/openManagement?LLM=%7B%7D&advancedActiveKey=agentPlan) 分别设置，配置向导引导选择套餐类型。
+- **用量与余额**：可在状态栏、API Key 管理面板和用量记录中查看 Agent Plan 套餐 AFP 剩余额度（5 小时 / 每周 / 每月）、重置时间与账户余额。配额查询使用独立的 Access Key（IAM 访问密钥，需 `ArkReadOnlyAccess` 与 `BillingCenterReadOnlyAccess` 只读权限），通过 `GCMP: 设置火山方舟配额 Access Key` 命令配置，与推理 API Key 分开存储。
 
 ### [**腾讯云**](https://cloud.tencent.com/product/hunyuan) - Tencent
 

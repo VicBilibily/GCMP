@@ -8,6 +8,7 @@ import type {
     RequestCommandCodeWindow
 } from '../usages/fileLogger/types';
 import type { DeepSeekBalanceInfo } from './providers/deepseek';
+import type { VolcengineAfpWindow } from './parsers/volcengineUsage';
 
 function finiteAmount(value: number | string): number {
     if ((typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) {
@@ -386,6 +387,75 @@ function statusSnapshot(status: RequestStatusData, queriedAt: number): RequestSt
                 }
             };
         }
+        case 'volcengine': {
+            const { plan, usage, account } = status.data;
+            const copyWindow = (value: VolcengineAfpWindow | undefined) =>
+                value === undefined ?
+                    undefined
+                :   {
+                        quota: finiteAmount(value.quota),
+                        used: finiteAmount(value.used),
+                        ...(value.subscribeTime !== undefined ?
+                            { subscribeTime: finiteAmount(value.subscribeTime) }
+                        :   {}),
+                        ...(value.resetTime !== undefined ? { resetTime: finiteAmount(value.resetTime) } : {})
+                    };
+            const fiveHour = copyWindow(usage?.fiveHour);
+            const weekly = copyWindow(usage?.weekly);
+            const monthly = copyWindow(usage?.monthly);
+            return {
+                ...metadata,
+                provider: status.provider,
+                data: {
+                    ...(plan ?
+                        {
+                            plan: {
+                                ...(plan.planType !== undefined ? { planType: statusText(plan.planType) } : {}),
+                                ...(plan.status !== undefined ? { status: statusText(plan.status) } : {}),
+                                ...(plan.startTime !== undefined ? { startTime: statusText(plan.startTime) } : {}),
+                                ...(plan.endTime !== undefined ? { endTime: statusText(plan.endTime) } : {}),
+                                ...(plan.autoRenew !== undefined ? { autoRenew: plan.autoRenew === true } : {})
+                            }
+                        }
+                    :   {}),
+                    ...(usage ?
+                        {
+                            usage: {
+                                ...(usage.planType !== undefined ? { planType: statusText(usage.planType) } : {}),
+                                ...(fiveHour ? { fiveHour } : {}),
+                                ...(weekly ? { weekly } : {}),
+                                ...(monthly ? { monthly } : {})
+                            }
+                        }
+                    :   {}),
+                    ...(account ?
+                        {
+                            account: {
+                                ...(account.accountId !== undefined ?
+                                    { accountId: finiteAmount(account.accountId) }
+                                :   {}),
+                                ...(account.currency !== undefined ? { currency: statusText(account.currency) } : {}),
+                                ...(account.availableBalance !== undefined ?
+                                    { availableBalance: finiteAmount(account.availableBalance) }
+                                :   {}),
+                                ...(account.cashBalance !== undefined ?
+                                    { cashBalance: finiteAmount(account.cashBalance) }
+                                :   {}),
+                                ...(account.arrearsBalance !== undefined ?
+                                    { arrearsBalance: finiteAmount(account.arrearsBalance) }
+                                :   {}),
+                                ...(account.creditLimit !== undefined ?
+                                    { creditLimit: finiteAmount(account.creditLimit) }
+                                :   {}),
+                                ...(account.freezeAmount !== undefined ?
+                                    { freezeAmount: finiteAmount(account.freezeAmount) }
+                                :   {})
+                            }
+                        }
+                    :   {})
+                }
+            };
+        }
         case 'compatible':
             if (status.data.queryScope !== undefined && status.data.queryScope !== 'provider') {
                 throw new Error('Invalid query scope');
@@ -480,6 +550,48 @@ export function cacheRequestBalanceByKeyHash(
         const otherSources = previous.filter(item => !sameStatusSource(item, status));
         const newerEntries = previous.filter(item => sameStatusSource(item, status) && item.queriedAt > queriedAt);
         if (status && status.provider !== 'compatible' && newerEntries.length) {
+            return;
+        }
+        const newerIds = new Set(newerEntries.map(item => item.entry?.id));
+        saveSnapshot(key, [
+            ...safeEntries.filter(item => !newerIds.has(item.entry?.id)),
+            ...newerEntries,
+            ...otherSources
+        ]);
+    } catch {
+        return;
+    }
+}
+
+export function cacheAccountRequestBalance(
+    providerKey: string,
+    entries: RequestBalanceLog['entries'],
+    queriedAt = Date.now(),
+    status?: RequestStatusData
+): void {
+    // 账户级快照：不绑定具体 API Key（火山方舟的配额凭据 AK/SK 与请求 API Key 是两套），
+    // 写入 `${providerKey}:public`，该 provider 的任意请求都可用 getCachedRequestBalanceForRequest 命中。
+    if (!providerKey || (!entries.length && !status) || !isFresh(queriedAt)) {
+        return;
+    }
+    if (status && status.provider !== providerKey) {
+        return;
+    }
+    try {
+        const rawStatus = status ? statusSnapshot(status, queriedAt) : undefined;
+        const safeEntries: CachedEntry[] = entries.map(entry => ({
+            entry: balanceEntry(entry.id, entry),
+            queriedAt,
+            statusSnapshot: rawStatus
+        }));
+        if (!safeEntries.length && rawStatus) {
+            safeEntries.push({ queriedAt, statusSnapshot: rawStatus });
+        }
+        const key = `${providerKey}:public`;
+        const previous = snapshots.get(key)?.filter(item => isFresh(item.queriedAt)) ?? [];
+        const otherSources = previous.filter(item => !sameStatusSource(item, status));
+        const newerEntries = previous.filter(item => sameStatusSource(item, status) && item.queriedAt > queriedAt);
+        if (newerEntries.length) {
             return;
         }
         const newerIds = new Set(newerEntries.map(item => item.entry?.id));

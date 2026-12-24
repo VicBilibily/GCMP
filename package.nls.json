@@ -12,6 +12,7 @@
     "command.volcengine.setApiKey": "Set Volcengine API Key",
     "command.volcengine.setAgentPlanApiKey": "Set Volcengine Agent Plan API Key",
     "command.volcengine.configWizard": "Volcengine Configuration Wizard",
+    "command.volcengine.setQuotaAccessKey": "Set Volcengine Quota Access Key",
     "command.dashscope.setApiKey": "Set DashScope API Key",
     "command.dashscope.setCodingPlanApiKey": "Set DashScope Coding Plan API Key",
     "command.dashscope.setTokenPlanApiKey": "Set DashScope Token Plan (Team) API Key",

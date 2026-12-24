@@ -15,6 +15,12 @@ import {
     buildStepFunSummary
 } from '../../../quota/parsers/stepfunDisplay';
 import {
+    buildVolcengineBalanceTable,
+    buildVolcengineDetails,
+    buildVolcengineLimitsTable,
+    buildVolcengineSummary
+} from '../../../quota/parsers/volcengineDisplay';
+import {
     buildZhipuBoosterOrdersTable,
     buildZhipuDetails,
     buildZhipuLimitsTable,
@@ -557,6 +563,35 @@ function fromSnapshot(snapshot: RequestStatusSnapshot): BalanceSection | undefin
                 section.details = details;
             }
             // 无任何可展示内容（无额度桶、无余额明细、无补充说明）时不生成空区块
+            if (section.tables.length === 0 && section.text === '-' && !section.details?.length) {
+                return undefined;
+            }
+            break;
+        }
+        case 'volcengine': {
+            const { usage, account } = snapshot.data;
+            const timeZone = document.documentElement.dataset?.hostTimeZone;
+            section.text = buildVolcengineSummary(snapshot.data);
+            if (usage) {
+                const limitsTable = buildVolcengineLimitsTable(usage, translate, date =>
+                    dateText(date.getTime(), '-', { timeZone })
+                );
+                if (limitsTable.rows.length > 0) {
+                    section.tables.push({
+                        ...limitsTable,
+                        align: ['center', 'right', 'right', 'center'],
+                        boldColumns: [0]
+                    });
+                }
+            }
+            const balanceTable = account ? buildVolcengineBalanceTable(account, translate) : undefined;
+            if (balanceTable) {
+                section.tables.push(balanceTable);
+            }
+            const details = buildVolcengineDetails(snapshot.data, translate);
+            if (details.length) {
+                section.details = details;
+            }
             if (section.tables.length === 0 && section.text === '-' && !section.details?.length) {
                 return undefined;
             }

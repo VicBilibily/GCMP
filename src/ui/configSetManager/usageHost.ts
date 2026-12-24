@@ -25,6 +25,9 @@ import { BalanceQueryManager } from '../../quota/compatible/balanceQueryManager'
 /** 支持余量查询的 CLI 提供商（首屏占位 + 后台查询） */
 const CLI_USAGE_PROVIDERS = new Set(['codex', 'grok']);
 
+/** 火山方舟配额用独立的 Access Key 凭据（VolcengineQuotaCredentialManager），不要求配置 API Key */
+const VOLCENGINE_QUOTA_SLOTS = new Set(['volcengine', 'volcengine-agent']);
+
 /** 单次配额查询超时：前端提示与队列解除共用（挂起的请求会被跳过，不阻塞后续排队项） */
 const QUOTA_QUERY_TIMEOUT_MS = 15000;
 const KEY_READ_TIMEOUT = Symbol('keyReadTimeout');
@@ -279,7 +282,7 @@ export class UsageHost {
         } catch {
             return { ...identity, error: t('Unable to read the saved API key.', '无法读取已保存的 API Key。') };
         }
-        if (!apiKey && BalanceQueryManager.requiresApiKey(slot)) {
+        if (!apiKey && !VOLCENGINE_QUOTA_SLOTS.has(slot) && BalanceQueryManager.requiresApiKey(slot)) {
             return {
                 ...identity,
                 error: t('This configuration does not have a saved API key.', '该配置当前没有可用的已保存 API Key。')

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { Logger } from './utils/runtime/logger';
 import { StatusLogger } from './utils/runtime/statusLogger';
 import { ApiKeyManager } from './utils/config/apiKeyManager';
+import { VolcengineQuotaCredentialManager } from './utils/config/volcengineQuotaCredential';
 import { ConfigManager } from './utils/config/configManager';
 import { JsonSchemaProvider } from './utils/config/jsonSchemaProvider';
 import { closeProxyAgents } from './utils/net/proxyAgent';
@@ -160,6 +161,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<GcmpEx
             provider => StatusBarManager.getStatusBar(provider)?.checkAndShowStatus() ?? Promise.resolve()
         );
         Logger.trace(`API key manager initialized (${Date.now() - stepStartTime}ms)`);
+
+        VolcengineQuotaCredentialManager.initialize(context);
 
         // 步骤2: 初始化配置管理器
         stepStartTime = Date.now();

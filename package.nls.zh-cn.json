@@ -12,6 +12,7 @@
     "command.volcengine.setApiKey": "设置 火山方舟 API密钥",
     "command.volcengine.setAgentPlanApiKey": "设置 火山方舟 Agent Plan 专用密钥",
     "command.volcengine.configWizard": "火山方舟 配置向导",
+    "command.volcengine.setQuotaAccessKey": "设置火山方舟配额 Access Key",
     "command.dashscope.setApiKey": "设置 阿里云百炼 API密钥",
     "command.dashscope.setCodingPlanApiKey": "设置 阿里云百炼 Coding Plan 专用密钥",
     "command.dashscope.setTokenPlanApiKey": "设置 阿里云百炼 Token Plan 团队版专用密钥",

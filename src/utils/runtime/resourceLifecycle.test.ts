@@ -131,6 +131,9 @@ function entryFixture() {
         './utils/config/apiKeyManager': {
             ApiKeyManager: { getApiKey: noop, initialize: noop, setApiKeyConsumerRefresher: noop }
         },
+        './utils/config/volcengineQuotaCredential': {
+            VolcengineQuotaCredentialManager: { initialize: noop }
+        },
         './utils/config/configManager': {
             ConfigManager: {
                 fetchWithProxy: noop,

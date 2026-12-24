@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import { Logger } from '../utils/runtime/logger';
 import { t } from '../utils/runtime/l10n';
 import { BaseWizard } from './baseWizard';
+import { VolcengineQuotaCredentialManager } from '../utils/config/volcengineQuotaCredential';
 
 export class VolcengineWizard extends BaseWizard {
     private static readonly PROVIDER_KEY = 'volcengine';
@@ -107,5 +108,63 @@ export class VolcengineWizard extends BaseWizard {
             clearMessage: t('{0} Agent Plan API key cleared', '{0} Agent Plan 专用 API Key 已清除', displayName),
             loggerName: displayName
         });
+    }
+
+    /**
+     * 设置火山方舟配额查询的 Access Key（IAM 访问密钥）。
+     * 仅用于 GetPersonalPlan / GetAFPUsage / QueryBalanceAcct 的 V4 签名请求，与推理 API Key 分开存储。
+     * 需要 IAM 用户具备 ArkReadOnlyAccess 与 BillingCenterReadOnlyAccess（或只读权限）。
+     */
+    static async setQuotaAccessKey(): Promise<void> {
+        const accessKeyId = await vscode.window.showInputBox({
+            title: t('Set Volcengine Quota Access Key', '设置火山方舟配额 Access Key'),
+            prompt: t(
+                'Enter the Access Key ID for Volcengine quota queries (leave empty to clear). It needs read-only Ark and Billing permissions; it is not the inference API key.',
+                '请输入火山方舟配额查询的 Access Key ID（留空可清除）。需要 IAM 用户具备 Ark 与费用中心只读权限，它不是推理用的 API Key。'
+            ),
+            ignoreFocusOut: true
+        });
+        if (accessKeyId === undefined) {
+            return;
+        }
+        if (accessKeyId.trim() === '') {
+            await VolcengineQuotaCredentialManager.clearCredential();
+            vscode.window.showInformationMessage(
+                t('Volcengine quota Access Key cleared', '火山方舟配额 Access Key 已清除')
+            );
+            return;
+        }
+        const secretAccessKey = await vscode.window.showInputBox({
+            title: t('Set Volcengine Quota Access Key', '设置火山方舟配额 Access Key'),
+            prompt: t('Enter the Secret Access Key for Volcengine quota queries', '请输入火山方舟配额查询的 Secret Access Key'),
+            password: true,
+            ignoreFocusOut: true
+        });
+        if (secretAccessKey === undefined) {
+            return;
+        }
+        if (secretAccessKey.trim() === '') {
+            vscode.window.showWarningMessage(
+                t('The Secret Access Key cannot be empty.', 'Secret Access Key 不能为空。')
+            );
+            return;
+        }
+        try {
+            await VolcengineQuotaCredentialManager.setCredential(accessKeyId.trim(), secretAccessKey.trim());
+            vscode.window.showInformationMessage(
+                t('Volcengine quota Access Key saved', '火山方舟配额 Access Key 已保存')
+            );
+        } catch (error) {
+            Logger.error(
+                `Volcengine quota Access Key save failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+            );
+            vscode.window.showErrorMessage(
+                t(
+                    'Failed to save Volcengine quota Access Key: {0}',
+                    '保存火山方舟配额 Access Key 失败: {0}',
+                    error instanceof Error ? error.message : 'Unknown error'
+                )
+            );
+        }
     }
 }
