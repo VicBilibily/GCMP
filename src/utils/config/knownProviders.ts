@@ -110,6 +110,12 @@ export const KnownProviders: Record<string, KnownProviderConfig> = {
             baseUrl: 'https://aiping.cn/api/v1'
         }
     },
+    nodecode: {
+        displayName: 'Nodecode',
+        openai: {
+            baseUrl: 'https://api.nodecode.ai/v1'
+        }
+    },
     openrouter: {
         displayName: 'OpenRouter',
         usage: {
