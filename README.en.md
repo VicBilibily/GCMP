@@ -505,6 +505,7 @@ GCMP provides a **Compatible Provider** for OpenAI Chat Completions / Responses,
 | **aihubmix**    | [**AIHubMix**](https://aihubmix.com/?aff=xb8N)                | 10% off     | API Key balance |
 | **openrouter**  | [**OpenRouter**](https://openrouter.ai/)                      |             | Account balance |
 | **siliconflow** | [**SiliconFlow**](https://cloud.siliconflow.cn/i/tQkcsZbJ)    |             | Account balance |
+| **trustedrouter** | [**TrustedRouter**](https://trustedrouter.com/?utm_source=gcmp) |             | Account balance |
 
 **Configuration example**:
 

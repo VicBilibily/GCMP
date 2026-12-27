@@ -510,6 +510,7 @@ GCMP 提供 **Compatible Provider**，支持 OpenAI Chat Completions / Responses
 | **aihubmix**    | [**AIHubMix**](https://aihubmix.com/?aff=xb8N)                | 可立享 10% 优惠 | ApiKey余额   |
 | **openrouter**  | [**OpenRouter**](https://openrouter.ai/)                      |                 | 用户账户余额 |
 | **siliconflow** | [**硅基流动**](https://cloud.siliconflow.cn/i/tQkcsZbJ)       |                 | 用户账户余额 |
+| **trustedrouter** | [**TrustedRouter**](https://trustedrouter.com/?utm_source=gcmp) |                 | 用户账户余额 |
 
 **配置示例**：
 
