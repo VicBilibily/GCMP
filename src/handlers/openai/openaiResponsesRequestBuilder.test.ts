@@ -1,6 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { configProviders } from '../../providers/config';
 import type { ModelChatResponseOptions, ModelConfig } from '../../types/sharedTypes';
 
 const require = createRequire(import.meta.url);
@@ -68,6 +69,43 @@ test('初始化 Responses request 时默认注入 prompt_cache_key', async () =>
     assert.equal(requestBody.model, 'glm-5-2-260617');
     assert.equal(requestBody.stream, true);
     assert.equal(requestBody.input, input);
+});
+
+test('OrcaRouter Grok presets keep Copilot functions and opt into server tools separately', async () => {
+    const { OpenAIResponsesRequestBuilder, OpenAIResponsesMessageConverter } = await getBuilderModule();
+    const { displayName, models } = configProviders.orcarouter;
+    assert.ok(models.every(model => model.sdkMode === 'openai-responses'));
+    const converter = new OpenAIResponsesMessageConverter(
+        { isImageMimeType: () => false, createDataUrl: () => '' },
+        displayName
+    );
+    const builder = new OpenAIResponsesRequestBuilder(displayName, converter, 'orcarouter');
+    for (const withTools of [false, true]) {
+        const modelConfig = models.find(m => m.id === (withTools ? 'grok-4.7-tools' : 'grok-4.7'));
+        assert.ok(modelConfig);
+        const { requestBody } = builder.build({
+            model: modelConfig as never,
+            modelConfig,
+            messages: [
+                { role: 'system', content: [new vscodeMock.LanguageModelTextPart('rules')] },
+                { role: 'user', content: [new vscodeMock.LanguageModelTextPart('hello')] }
+            ] as never,
+            options: { modelConfiguration: { reasoningEffort: 'high' }, tools: [{ name: 'lookup' }] } as never,
+            sessionId: 'session-123'
+        });
+
+        assert.equal(requestBody.model, 'grok/grok-4.7');
+        assert.equal(requestBody.stream, true);
+        assert.equal('store' in requestBody, false);
+        assert.equal(requestBody.instructions, 'rules');
+        assert.deepEqual(requestBody.reasoning, { effort: 'high' });
+        assert.equal(requestBody.thinking, undefined);
+        const types = (requestBody.tools as { type: string }[]).map(tool => tool.type);
+        assert.deepEqual(
+            types.sort(),
+            withTools ? ['code_interpreter', 'function', 'web_search', 'x_search'] : ['function']
+        );
+    }
 });
 
 for (const useWebSocket of [true, false, undefined]) {

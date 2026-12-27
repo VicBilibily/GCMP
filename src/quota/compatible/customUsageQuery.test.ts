@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import test, { before } from 'node:test';
 
 import type { CustomHeaders, ProviderOverride, ProviderUsageConfig } from '../../types/sharedTypes';
+import { resolveBuiltinProviderConfig } from '../../utils/config/knownProviders';
 
 const require = createRequire(import.meta.url);
 const NodeModule = require('node:module') as {
@@ -50,7 +51,7 @@ before(async () => {
                                 'X-Builtin': 'builtin'
                             }
                         }
-                    :   undefined
+                    :   resolveBuiltinProviderConfig(providerId)
             };
         }
         if (id.endsWith('/configManager')) {
@@ -115,6 +116,25 @@ test('custom usage headers apply case-insensitive overrides and null deletions',
         assert.equal(receivedHeaders.get('content-type'), 'application/json');
         assert.equal(receivedHeaders.get('authorization'), authType === 'bearer' ? 'Bearer review-key' : null);
     }
+});
+
+test('OrcaRouter shows spendable quota before wallet balance in a single authenticated request', async () => {
+    overrides = {};
+    requestCount = 0;
+    responseData = { success: true, data: { spendable_usd: 0, wallet_usd: 12.4 } };
+    const result = await new CustomUsageQuery().queryBalance('orcarouter', 'test-key');
+    assert.equal(requestCount, 1);
+    assert.equal(receivedRequestUrl, 'https://api.orcarouter.ai/v1/tools/balance');
+    assert.equal(receivedRequestInit.method, 'GET');
+    assert.equal(receivedHeaders.get('authorization'), 'Bearer test-key');
+    assert.equal(result.balance, 0);
+    assert.deepEqual(
+        result.items?.map(item => [item.displayName, item.balance, item.currency]),
+        [
+            ['Spendable', 0, 'USD'],
+            ['Wallet', 12.4, 'USD']
+        ]
+    );
 });
 
 test('queryBalance inherits shared request defaults without shared url or fields', async () => {

@@ -33,6 +33,19 @@ export function resolveBuiltinProviderConfig(providerId: string): KnownProviderC
  * 无需配置对应模型即会被 Compatible 状态栏加入查询队列（见 CompatibleStatusBar.getConfiguredProviderEntries）
  */
 export const InnerProviders: Record<string, Pick<KnownProviderConfig, 'displayName' | 'usage'>> = {
+    orcarouter: {
+        displayName: 'OrcaRouter',
+        usage: {
+            url: 'https://api.orcarouter.ai/v1/tools/balance',
+            successConditions: [{ path: 'success', equals: true }],
+            errorMessagePath: 'error.message',
+            unit: 'USD',
+            fields: [
+                { displayName: 'Spendable', balance: 'data.spendable_usd' },
+                { displayName: 'Wallet', balance: 'data.wallet_usd' }
+            ]
+        }
+    },
     hyper: {
         displayName: 'Charm Hyper',
         usage: {
@@ -108,6 +121,12 @@ export const KnownProviders: Record<string, KnownProviderConfig> = {
         },
         openai: {
             baseUrl: 'https://aiping.cn/api/v1'
+        }
+    },
+    orcarouter: {
+        displayName: 'OrcaRouter',
+        openai: {
+            baseUrl: 'https://api.orcarouter.ai/v1'
         }
     },
     openrouter: {
