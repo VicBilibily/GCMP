@@ -168,6 +168,19 @@ export interface GCMPConfig {
     providerOverrides: UserConfigOverrides;
     /** 视觉分析配置 */
     vision: VisionConfig;
+    /** Opt-in Claude-Mem (:37777) memory helper configuration */
+    claudeMem?: ClaudeMemSettingsConfig;
+}
+
+/**
+ * Claude-Mem (:37777) 配置（默认关闭）
+ */
+export interface ClaudeMemSettingsConfig {
+    enabled: boolean;
+    workerUrl: string;
+    project: string;
+    allowSave: boolean;
+    allowRemote: boolean;
 }
 
 interface ProxyFetchOptions {
@@ -372,6 +385,13 @@ export class ConfigManager {
                     provider: config.get<string>('vision.model.provider', ''),
                     model: config.get<string>('vision.model.model', '')
                 }
+            },
+            claudeMem: {
+                enabled: config.get<boolean>('claudeMem.enabled', false),
+                workerUrl: config.get<string>('claudeMem.workerUrl', 'http://127.0.0.1:37777'),
+                project: config.get<string>('claudeMem.project', ''),
+                allowSave: config.get<boolean>('claudeMem.allowSave', false),
+                allowRemote: config.get<boolean>('claudeMem.allowRemote', false)
             },
             proxy: config.get<string>('proxy') || undefined,
             machineOverrides,
@@ -898,6 +918,21 @@ export class ConfigManager {
      */
     static getCommitConfig(): CommitConfig {
         return this.getConfig().commit;
+    }
+
+    /**
+     * 获取 Claude-Mem (:37777) 可选记忆配置（默认关闭）
+     */
+    static getClaudeMemConfig(): ClaudeMemSettingsConfig {
+        return (
+            this.getConfig().claudeMem ?? {
+                enabled: false,
+                workerUrl: 'http://127.0.0.1:37777',
+                project: '',
+                allowSave: false,
+                allowRemote: false
+            }
+        );
     }
 
     /**

@@ -708,6 +708,36 @@
                     "maximum": 100,
                     "description": "%setting.debug.harRetentionCount.description%",
                     "scope": "machine"
+                },
+                "gcmp.claudeMem.enabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "%setting.claudeMem.enabled.description%",
+                    "scope": "window"
+                },
+                "gcmp.claudeMem.workerUrl": {
+                    "type": "string",
+                    "default": "http://127.0.0.1:37777",
+                    "description": "%setting.claudeMem.workerUrl.description%",
+                    "scope": "machine"
+                },
+                "gcmp.claudeMem.project": {
+                    "type": "string",
+                    "default": "",
+                    "description": "%setting.claudeMem.project.description%",
+                    "scope": "window"
+                },
+                "gcmp.claudeMem.allowSave": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "%setting.claudeMem.allowSave.description%",
+                    "scope": "window"
+                },
+                "gcmp.claudeMem.allowRemote": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "%setting.claudeMem.allowRemote.description%",
+                    "scope": "machine"
                 }
             }
         },

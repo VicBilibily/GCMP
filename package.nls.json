@@ -184,5 +184,10 @@
     "tool.analyzeImage.displayName": "Analyze Image",
     "tool.analyzeImage.userDescription": "General-purpose image analysis for any visual content",
     "tool.analyzeImage.modelDescription": "General-purpose image analysis for scenarios not covered by specialized tools. Use this fallback tool for flexible understanding of any visual content.",
-    "tool.analyzeImage.input.prompt.description": "Detailed description of what you want to analyze, extract, or understand from the image."
+    "tool.analyzeImage.input.prompt.description": "Detailed description of what you want to analyze, extract, or understand from the image.",
+    "setting.claudeMem.enabled.description": "Enable opt-in Claude-Mem (:37777) progressive-disclosure memory context recall for Copilot Harness requests (disabled by default).",
+    "setting.claudeMem.workerUrl.description": "Local Claude-Mem worker URL (loopback only by default; requires https:// when allowRemote is enabled).",
+    "setting.claudeMem.project.description": "Strict project namespace for Claude-Mem recall and writes (required when Claude-Mem is enabled; fail-closed if empty).",
+    "setting.claudeMem.allowSave.description": "Allow opt-in Claude-Mem observation writes after <private> and secret redaction (disabled by default).",
+    "setting.claudeMem.allowRemote.description": "Allow non-loopback https:// Claude-Mem worker URLs (disabled by default)."
 }
