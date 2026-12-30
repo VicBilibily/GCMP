@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import test, { before } from 'node:test';
 
 import type { CustomHeaders, ProviderOverride, ProviderUsageConfig } from '../../types/sharedTypes';
+import { KnownProviders } from '../../utils/config/knownProviders';
 
 const require = createRequire(import.meta.url);
 const NodeModule = require('node:module') as {
@@ -951,4 +952,18 @@ test('resolveUsageItems preserves explicit constant field entries for an empty r
             ['套餐', 25, '次']
         ]
     );
+});
+
+test('TrustedRouter known provider reads the decimal string balance and sends its fixed title', async () => {
+    overrides = { trustedrouter: KnownProviders.trustedrouter };
+    responseData = { data: { remaining_microdollars: 4250000, remaining: '4.25' } };
+
+    const result = await new CustomUsageQuery().queryBalance('trustedrouter', 'tr-key');
+
+    assert.equal(receivedRequestUrl, 'https://trustedrouter.com/v1/credits/summary');
+    assert.equal(receivedHeaders.get('authorization'), 'Bearer tr-key');
+    assert.equal(receivedHeaders.get('x-title'), 'GCMP');
+    assert.equal(result.balance, 4.25);
+    assert.equal(result.currency, 'USD');
+    assert.equal(KnownProviders.openrouter.customHeader, undefined);
 });

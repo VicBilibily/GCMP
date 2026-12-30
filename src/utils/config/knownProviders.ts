@@ -153,6 +153,23 @@ export const KnownProviders: Record<string, KnownProviderConfig> = {
             baseUrl: 'https://api.siliconflow.cn/'
         }
     },
+    trustedrouter: {
+        displayName: 'TrustedRouter',
+        customHeader: { 'X-Title': 'GCMP' },
+        usage: {
+            url: 'https://trustedrouter.com/v1/credits/summary',
+            fields: {
+                balance: 'data.remaining'
+            },
+            unit: 'USD'
+        },
+        openai: {
+            baseUrl: 'https://api.trustedrouter.com/v1'
+        },
+        anthropic: {
+            baseUrl: 'https://api.trustedrouter.com'
+        }
+    },
     mistral: {
         displayName: 'MistralAI',
         openai: {
