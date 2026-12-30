@@ -184,5 +184,10 @@
     "tool.analyzeImage.displayName": "通用图像分析",
     "tool.analyzeImage.userDescription": "通用图像理解能力，适配任意视觉内容",
     "tool.analyzeImage.modelDescription": "通用图像分析能力，适用于未被专项工具覆盖的场景。作为兜底工具灵活理解任意视觉内容。",
-    "tool.analyzeImage.input.prompt.description": "对图片想要分析、提取或理解的内容的详细描述。"
+    "tool.analyzeImage.input.prompt.description": "对图片想要分析、提取或理解的内容的详细描述。",
+    "setting.claudeMem.enabled.description": "为 Copilot Harness 请求启用可选的 Claude-Mem (:37777) 渐进式记忆上下文召回（默认关闭）。",
+    "setting.claudeMem.workerUrl.description": "本地 Claude-Mem worker 地址（默认仅限回环地址；启用 allowRemote 时必须使用 https://）。",
+    "setting.claudeMem.project.description": "Claude-Mem 召回与写入的严格项目隔离命名空间（启用 Claude-Mem 时必填；为空时 fail-closed 拒绝）。",
+    "setting.claudeMem.allowSave.description": "允许在执行 <private> 与密钥脱敏后向 Claude-Mem 写入观察记录（默认关闭）。",
+    "setting.claudeMem.allowRemote.description": "允许使用非回环 https:// Claude-Mem worker 地址（默认关闭）。"
 }

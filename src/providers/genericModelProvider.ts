@@ -97,6 +97,7 @@ import {
 } from '../utils/config/failover/apiKeyFailoverManager';
 import { isApiKeyFailoverError } from '../utils/config/failover/apiKeyFailoverClassifier';
 import { BalanceAffinityCache, getBalanceTurnKey } from '../utils/config/failover/balanceAffinityCache';
+import { buildCopilotHarnessMemoryContext } from '../memory/copilotHarnessMemory';
 
 interface EstimatedRequestTokens {
     totalInputTokens: number;
@@ -1867,10 +1868,20 @@ export class GenericModelProvider implements LanguageModelChatProvider {
                 timestamp: requestStartTime
             });
 
+            const claudeMemConfig = ConfigManager.getClaudeMemConfig?.();
+            let effectiveMessages = messages;
+            if (claudeMemConfig?.enabled === true) {
+                const enriched = await buildCopilotHarnessMemoryContext(messages, claudeMemConfig, {
+                    classification: { ...requestClassification, requestKind },
+                    createMemoryMessage: contextBlock => vscode.LanguageModelChatMessage.User(contextBlock)
+                });
+                effectiveMessages = enriched.messages;
+            }
+
             await this.executeModelRequest(
                 model,
                 modelConfig,
-                messages,
+                effectiveMessages,
                 options,
                 progress,
                 requestId,
