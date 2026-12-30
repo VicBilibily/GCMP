@@ -92,6 +92,23 @@
             "tokenPricing": { "USD": [1.5, 4.5, 0.075, 1.875], "RMB": [10, 30, 0.5, 12.5] }
         },
         {
+            "id": "qwen4-35b-a3b-token-plan",
+            "name": "Qwen4-35B-A3B (TokenPlan)",
+            "tooltip": "Dashscope Token Plan 团队版专属接入点（OpenAI Responses API 兼容协议）。Qwen4-35B-A3B 是通义千问旗舰系列开源版本，稀疏 MoE 架构，总参数 350 亿、每步激活约 30 亿，支持 100 万上下文、文本/图像/视频理解与深度思考。",
+            "provider": "dashscope-token",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            "model": "qwen4-35b-a3b",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["xhigh", "high", "low"],
+            "reasoningDefault": "high",
+            "webSearchTool": true,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [0.06, 0.36, 0.003, 0.075], "RMB": [0.4, 2.4, 0.02, 0.5] }
+        },
+        {
             "id": "qwen3.8-max-token-plan",
             "name": "Qwen3.8-Max (TokenPlan)",
             "tooltip": "Dashscope Token Plan 团队版专属接入点（OpenAI Responses API 兼容协议）。",
@@ -349,6 +366,22 @@
             "tokenPricing": { "USD": [0.574, 3.011, 0.115], "RMB": [4, 21, 0.8] }
         },
         {
+            "id": "glm-5.4-token-plan",
+            "name": "GLM-5.4 (TokenPlan)",
+            "tooltip": "Dashscope Token Plan 团队版专属接入点（OpenAI Responses API 兼容协议）。GLM-5.4 是智谱新一代旗舰模型，首次采用 Loop Transformer 循环计算架构，新增视觉理解能力，支持 1M 上下文与 128K 输出。",
+            "provider": "dashscope-token",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            "model": "glm-5.4",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [1.131, 3.957, 0.283], "RMB": [8, 28, 2] }
+        },
+        {
             "id": "glm-5.3-token-plan",
             "name": "GLM-5.3 (TokenPlan)",
             "tooltip": "Dashscope Token Plan 团队版专属接入点（OpenAI Responses API 兼容协议）。智谱新一代旗舰模型，支持 1M 上下文，编程与 Agent 任务能力全面进阶。",
@@ -446,6 +479,23 @@
             "tokenPricing": { "USD": [1.5, 4.5, 0.075, 1.875], "RMB": [10, 30, 0.5, 12.5] }
         },
         {
+            "id": "qwen4-35b-a3b-token-plan-personal",
+            "name": "Qwen4-35B-A3B (TokenPlan)",
+            "tooltip": "Dashscope Token Plan 个人版专属接入点（OpenAI Responses API 兼容协议）。Qwen4-35B-A3B 是通义千问旗舰系列开源版本，稀疏 MoE 架构，总参数 350 亿、每步激活约 30 亿，支持 100 万上下文、文本/图像/视频理解与深度思考。",
+            "provider": "dashscope-token-personal",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            "model": "qwen4-35b-a3b",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["xhigh", "high", "low"],
+            "reasoningDefault": "high",
+            "webSearchTool": true,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [0.06, 0.36, 0.003, 0.075], "RMB": [0.4, 2.4, 0.02, 0.5] }
+        },
+        {
             "id": "qwen3.8-max-token-plan-personal",
             "name": "Qwen3.8-Max (TokenPlan)",
             "tooltip": "Dashscope Token Plan 个人版专属接入点（OpenAI Responses API 兼容协议）。",
@@ -533,6 +583,22 @@
                     { "contextSizeMin": 256001, "pricing": { "USD": [0.66, 3.961, 1.32], "RMB": [4.8, 28.8, 2.4] } }
                 ]
             }
+        },
+        {
+            "id": "glm-5.4-token-plan-personal",
+            "name": "GLM-5.4 (TokenPlan)",
+            "tooltip": "Dashscope Token Plan 个人版专属接入点（OpenAI Responses API 兼容协议）。GLM-5.4 是智谱新一代旗舰模型，首次采用 Loop Transformer 循环计算架构，新增视觉理解能力，支持 1M 上下文与 128K 输出。",
+            "provider": "dashscope-token-personal",
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+            "model": "glm-5.4",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [1.131, 3.957, 0.283], "RMB": [8, 28, 2] }
         },
         {
             "id": "glm-5.3-token-plan-personal",
@@ -702,6 +768,21 @@
             "webSearchTool": true,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": { "USD": [1.5, 4.5, 0.075, 1.875], "RMB": [10, 30, 0.5, 12.5] }
+        },
+        {
+            "id": "qwen4-35b-a3b",
+            "name": "Qwen4-35B-A3B",
+            "tooltip": "Qwen4-35B-A3B 是通义千问旗舰系列开源版本，稀疏 MoE 架构，总参数 350 亿、每步激活约 30 亿，支持 100 万上下文、文本/图像/视频理解与深度思考。",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "sdkMode": "openai-responses",
+            "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "reasoningEffort": ["xhigh", "high", "low"],
+            "reasoningDefault": "high",
+            "webSearchTool": true,
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": { "USD": [0.06, 0.36, 0.003, 0.075], "RMB": [0.4, 2.4, 0.02, 0.5] }
         },
         {
             "id": "qwen3.8-max",
@@ -980,6 +1061,20 @@
             "reasoningEffort": ["max", "high", "low"],
             "reasoningDefault": "max",
             "capabilities": { "toolCalling": true, "imageInput": false },
+            "tokenPricing": { "USD": [1.131, 3.957, 0.283], "RMB": [8, 28, 2] }
+        },
+        {
+            "id": "glm-5.4",
+            "name": "GLM-5.4 (PayGo)",
+            "tooltip": "GLM-5.4 是智谱新一代旗舰模型，首次采用 Loop Transformer 循环计算架构，新增视觉理解能力，支持文本、图像与视频输入，1M 上下文与 128K 输出。",
+            "sdkMode": "openai",
+            "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "high", "low"],
+            "reasoningDefault": "max",
+            "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": { "USD": [1.131, 3.957, 0.283], "RMB": [8, 28, 2] }
         },
         {
