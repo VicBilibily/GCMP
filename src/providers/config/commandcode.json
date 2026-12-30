@@ -382,17 +382,6 @@
             "tokenPricing": [0.6, 3, 0.1]
         },
         {
-            "id": "kimi-k2.6",
-            "name": "Kimi K2.6 (CmdC)",
-            "model": "moonshotai/Kimi-K2.6",
-            "tooltip": "CommandCode GOAT Plan - Kimi K2.6。",
-            "sdkMode": "openai-sse",
-            "maxInputTokens": 224000,
-            "maxOutputTokens": 32000,
-            "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": [0.95, 4, 0.16]
-        },
-        {
             "id": "kimi-k2.7-code",
             "name": "Kimi K2.7 Code (CmdC)",
             "model": "moonshotai/Kimi-K2.7-Code",
@@ -413,6 +402,21 @@
             "maxOutputTokens": 32000,
             "capabilities": { "toolCalling": true, "imageInput": true },
             "tokenPricing": [1.9, 8, 0.38]
+        },
+        {
+            "id": "kimi-k3.2-flash",
+            "name": "Kimi-K3.2-Flash (CmdC)",
+            "model": "moonshotai/Kimi-K3.2-Flash",
+            "tooltip": "CommandCode GOAT Plan — Kimi-K3.2-Flash。",
+            "sdkMode": "openai-sse",
+            "contextSize": [1000000, 512000, 400000, 256000, 192000],
+            "maxInputTokens": 936000,
+            "maxOutputTokens": 64000,
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "thinkingFormat": "effort-only",
+            "capabilities": { "toolCalling": true, "imageInput": true },
+            "tokenPricing": [0.3, 1.2, 0.006, 0.3]
         },
         {
             "id": "kimi-k3.1-pro",

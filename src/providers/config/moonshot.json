@@ -11,14 +11,15 @@
             "sdkMode": "anthropic",
             "baseUrl": "https://api.kimi.com/coding",
             "provider": "kimi",
-            "tooltip": "Kimi K3.2 Flash (Kimi Code) - Kimi 最新一代旗舰模型，支持 100 万上下文窗口，原生支持图片和视频输入，平衡速度、成本与性能，在代码、推理和 Agent 任务上均有不错的表现；仅支持思考模式（关闭思考的请求会被拒绝），支持 low / high / max 三档思考强度（默认 high）。新套餐 Plus 及以上可用，老套餐 Andante 及以上。",
+            "tooltip": "Kimi K3.2 Flash (Kimi Code) - Kimi 首个 Flash 模型，主打速度、成本与性能的平衡，面向日常高频任务和低延迟场景，支持 100 万 token 上下文窗口，原生支持图片和视频输入，在编程、推理与 Agent 任务上均有不错的表现；仅支持思考模式（关闭思考的请求会被拒绝），支持 low / medium / high / xhigh / max 五档思考强度（默认 max）。新套餐 Plus 及以上可用，老套餐 Andante 及以上。",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["high", "max", "low"],
-            "reasoningDefault": "high",
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "thinkingFormat": "effort-only",
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "USD": [0.3, 1.2, 0.006], "RMB": [2, 8, 0.04] }
+            "tokenPricing": { "USD": [0.3, 1.2, 0.006, 0.3], "RMB": [2, 8, 0.04, 2] }
         },
         {
             "id": "kfc-k3.1-pro",
@@ -121,14 +122,15 @@
             "name": "Kimi K3.2 Flash (PayGo)",
             "sdkMode": "anthropic",
             "baseUrl": "https://api.moonshot.cn/anthropic",
-            "tooltip": "Kimi K3.2 Flash 是 Kimi 最新一代旗舰模型，支持 100 万 token 上下文窗口，原生支持图片和视频输入，平衡速度、成本与性能，在代码、推理和 Agent 任务上均有不错的表现；仅支持思考模式（关闭思考的请求会被拒绝），支持 low / high / max 三档思考强度（默认 high）。",
+            "tooltip": "Kimi K3.2 Flash 是 Kimi 首个 Flash 模型，主打速度、成本与性能的平衡，面向日常高频任务和低延迟场景，支持 100 万 token 上下文窗口，原生支持图片和视频输入，在编程、推理与 Agent 任务上均有不错的表现；仅支持思考模式（关闭思考的请求会被拒绝），支持 low / medium / high / xhigh / max 五档思考强度（默认 max）。",
             "contextSize": [1000000, 512000, 400000, 256000, 192000],
             "maxInputTokens": 936000,
             "maxOutputTokens": 64000,
-            "reasoningEffort": ["high", "max", "low"],
-            "reasoningDefault": "high",
+            "reasoningEffort": ["max", "xhigh", "high", "medium", "low"],
+            "reasoningDefault": "max",
+            "thinkingFormat": "effort-only",
             "capabilities": { "toolCalling": true, "imageInput": true },
-            "tokenPricing": { "USD": [0.3, 1.2, 0.006], "RMB": [2, 8, 0.04] }
+            "tokenPricing": { "USD": [0.3, 1.2, 0.006, 0.3], "RMB": [2, 8, 0.04, 2] }
         }
     ]
 }

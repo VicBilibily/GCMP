@@ -246,6 +246,7 @@
             },
             "minimax/minimax-m4": { "localId": "minimax-m4" },
             "moonshotai/Kimi-K3.1-Pro": { "ref": "moonshotai/kimi-k3.1-pro", "localId": "kimi-k3.1-pro" },
+            "moonshotai/Kimi-K3.2-Flash": { "ref": "moonshotai/kimi-k3.2-flash", "localId": "kimi-k3.2-flash" },
             "ornith/ornith-1.5-122b": { "localId": "ornith-1.5-122b" },
             "mistral/mistral-large-4": { "localId": "mistral-large-4" },
             "mistral/mistral-5-flash": { "localId": "mistral-5-flash" },
